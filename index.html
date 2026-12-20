@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-PT">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>INVICTA — Porto Open World</title>
+  </head>
+  <body>
+    <main id="menu">
+      <header>
+        <svg
+          width="54"
+          height="32"
+          viewBox="0 0 54 32"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3"
+        >
+          <path
+            d="M0 5H54M4 28Q27 -10 50 28M0 26H54M7 5V24M15 5V15M39 5V15M47 5V24"
+          />
+        </svg>
+        PORTO <span>/</span> OPEN WORLD
+      </header>
+      <section>
+        <small>● &nbsp; PORTUGAL &nbsp; / &nbsp; 41°08′ N &nbsp; 8°36′ W</small>
+        <h1>INVICTA</h1>
+        <p id="location">Explora o Porto ao volante.</p>
+        <progress max="100"></progress
+        ><button id="play" hidden>Jogar <b>→</b></button>
+        <div>
+          <button id="help">Controlos</button
+          ><button id="options">Definições</button>
+        </div>
+      </section>
+      <footer>
+        <a href="https://www.openstreetmap.org/copyright" target="_blank"
+          >© OpenStreetMap contributors · ODbL</a
+        ><span>PROTÓTIPO &nbsp; 01</span>
+      </footer>
+    </main>
+    <dialog>
+      <button id="close">×</button>
+      <article></article>
+    </dialog>
+    <aside hidden>
+      <canvas width="380" height="380"></canvas
+      ><strong><output>0</output> km/h</strong>
+    </aside>
+    <pre hidden></pre>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

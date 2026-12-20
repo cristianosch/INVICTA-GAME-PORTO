@@ -1,0 +1,9 @@
+geopandas
+shapely
+pyproj
+rasterio
+numpy
+requests
+osmnx
+pyarrow
+pillow

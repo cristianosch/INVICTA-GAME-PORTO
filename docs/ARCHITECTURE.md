@@ -1,0 +1,2 @@
+# Arquitetura
+scripts/build_world.py exporta JSON estático em metros, X este, Y altura e Z sul. manifest.json inclui água e vias que alimentam a cena e a planta. O worker Comlink consulta IndexedDB por URL e data. O ciclo em main.ts solicita setores de 256 m numa vizinhança 3×3 ou 5×5 em Ultra. World.ts junta fachadas por material, instancia portas e janelas próximas e remove malhas e colisores ao sair. Vehicle.ts separa representação e controlo. Rapier avança em passos de 1/60 s com acumulação limitada a 100 ms por frame.
