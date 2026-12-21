@@ -25,10 +25,12 @@
       <section>
         <small>● &nbsp; PORTUGAL &nbsp; / &nbsp; 41°08′ N &nbsp; 8°36′ W</small>
         <h1>INVICTA</h1>
-        <p id="location">Explora o Porto ao volante.</p>
+        <p id="location">Explora o Porto a pé ou ao volante.</p>
         <progress max="100"></progress
         ><button id="play" hidden>Jogar <b>→</b></button>
         <div>
+          <a id="switchStart"></a>
+          <a id="stationLink"></a>
           <button id="help">Controlos</button
           ><button id="options">Definições</button>
         </div>
@@ -36,7 +38,9 @@
       <footer>
         <a href="https://www.openstreetmap.org/copyright" target="_blank"
           >© OpenStreetMap contributors · ODbL</a
-        ><span>PROTÓTIPO &nbsp; 01</span>
+        ><a href="/maps/porto/terrain/credits.txt" target="_blank"
+          >Copernicus DEM · Créditos</a
+        ><span>PROTÓTIPO &nbsp; 04.3</span>
       </footer>
     </main>
     <dialog>
@@ -44,6 +48,12 @@
       <article></article>
     </dialog>
     <aside hidden>
+      <div id="street"></div>
+      <div id="social"></div>
+      <div id="destination"></div>
+      <div id="clock"></div>
+      <div id="hint"></div>
+      <div id="status"></div>
       <canvas width="380" height="380"></canvas
       ><strong><output>0</output> km/h</strong>
     </aside>
