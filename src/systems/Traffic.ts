@@ -1,3 +1,5 @@
+import { post, furniture } from "../physics/Scenery";
+import { vehicle } from "../physics/Vehicle";
 import { Impacts } from "../physics/Impact";
 import * as T from "three";
 import R from "@dimforge/rapier3d-compat";
@@ -50,6 +52,115 @@ export function traffic(
       p.some(([x, z]) => x === m.spawn[1][0] && z === m.spawn[1][1]),
     )!.p,
   );
+  const promenade = m.roads
+    .filter(
+      (road) => road.name === "Avenida de Diogo Leite" && road.p[0][0] <= -120,
+    )
+    .map((road) => route(road.p));
+  type Item = {
+    collider: R.Collider;
+    start: number;
+    broken: boolean;
+    direction: number;
+    angle: number;
+  };
+  const items = new Map<number, Item>();
+  const chairs: { item: Item; table: Item; yaw: number; pos: T.Vector3 }[] = [];
+  const terraces: {
+    props: Map<number, Item>;
+    quay: T.Vector3;
+    angle: number;
+    planters: T.Vector3;
+    cafe: T.Vector3;
+    d: number;
+  }[] = [];
+  for (const line of promenade) {
+    for (let d = 9; d < line.length - 6; d += 14) {
+      const dir = line.at(d + 1).sub(line.at(d)),
+        angle = Math.atan2(dir.x, dir.z);
+      const quay = line.at(d, -16.8);
+
+      const planters = line.at(d, -4.95),
+        cafe = line.at(d, 5.8);
+      const props = new Map<number, Item>();
+      function register(key: number, collider: R.Collider) {
+        const item = {
+          collider,
+          start: -1,
+          broken: false,
+          direction: 1,
+          angle,
+        };
+        items.set(collider.handle, item);
+        props.set(key, item);
+      }
+      terraces.push({ quay, angle, planters, cafe, d, props });
+      const base = height(quay.x, quay.z);
+      furniture(physics, quay, base, angle, 1, 0, 0.8, 1.1, 3);
+      for (const side of [-1, 1]) {
+        register(
+          side * 4,
+          furniture(
+            physics,
+            planters,
+            height(planters.x, planters.z),
+            angle,
+            0,
+            4 * side,
+            0.61,
+            1.5,
+            0.61,
+          ),
+        );
+        const table = side * 1.65;
+        const y = height(cafe.x, cafe.z);
+        register(
+          table,
+          furniture(physics, cafe, y, angle, 0, table, 1.25, 0.84, 1.1),
+        );
+
+        for (const sign of [-1, 1]) {
+          register(
+            table + sign * 0.8,
+            furniture(
+              physics,
+              cafe,
+              y,
+              angle,
+              0,
+              table + sign * 0.8,
+              0.5,
+              0.98,
+              0.55,
+            ),
+          );
+          const item = props.get(table + sign * 0.8)!;
+          const p = item.collider.translation();
+          chairs.push({
+            item,
+            table: props.get(table)!,
+            yaw: angle + (sign < 0 ? Math.PI : 0),
+            pos: new T.Vector3(p.x, y, p.z),
+          });
+          furniture(
+            physics,
+            quay,
+            base,
+            angle,
+            side * 1.7,
+            sign * 1.8,
+            0.07,
+            2.5,
+            0.07,
+          );
+        }
+      }
+    }
+  }
+  for (const side of [-1, 1]) {
+    const p = avenue.at(66 - side * 3, side * 3.35);
+    post(physics, p.x, height(p.x, p.z), p.z, 0.09, 3);
+  }
   const local: Point[] = [];
   for (const side of [1, -1]) {
     for (let i = 0; i <= 52; i++) {
@@ -110,7 +221,7 @@ export function traffic(
   );
   const parked = parking.map(([x, z, yaw], i) => {
     const y = height(x, z) + 0.65;
-    physics.createCollider(
+    const collider = physics.createCollider(
       R.ColliderDesc.cuboid(0.87, 0.64, 2)
         .setTranslation(x, y, z)
         .setRotation({
@@ -123,12 +234,95 @@ export function traffic(
     return {
       pos: new T.Vector3(x, y, z),
       yaw,
+      collider,
       speed: -1,
       kind: i % 3,
       color: ["#dbe1db", "#326580", "#394552", "#9a3532"][i % 4],
     };
   });
   const vehicles = [...cars, ...parked];
+  type StreetCar = (typeof vehicles)[number];
+  const claimed = new Map<
+    StreetCar,
+    { body: R.RigidBody; yaw: number; occupied: boolean }
+  >();
+  const drivers: { id: number; p: T.Vector3; yaw: number; start: number }[] =
+    [];
+  function nearest(p: R.Vector, limit: number) {
+    let best: StreetCar | undefined;
+    for (const c of vehicles) {
+      if (claimed.has(c) || Math.abs(c.pos.y - p.y) > 1.6) continue;
+      const dx = p.x - c.pos.x,
+        dz = p.z - c.pos.z,
+        d = Math.hypot(dx, dz);
+      if (
+        d < limit &&
+        Math.abs(dx * Math.cos(c.yaw) - dz * Math.sin(c.yaw)) < 2.35
+      ) {
+        best = c;
+        limit = d;
+      }
+    }
+    if (!best) return;
+    const c = best,
+      index = c.kind === 3 ? 2 : c.kind === 6 ? 3 : 0;
+    const name =
+      index === 2
+        ? "Mota"
+        : index === 3
+          ? "Tuk-tuk"
+          : c.kind === 1
+            ? "Carrinha"
+            : "Automóvel";
+    return {
+      name,
+      occupied: c.speed >= 0,
+      take() {
+        const width = index === 2 ? 0.39 : index === 3 ? 0.71 : 0.87,
+          length = index === 2 ? 1.06 : index === 3 ? 1.35 : 2;
+        if ("body" in c) {
+          c.body.setEnabled(false);
+          const yaw = Math.atan2(c.pos.x - p.x, c.pos.z - p.z);
+          const edge = Math.min(
+            Math.hypot(c.pos.x - p.x, c.pos.z - p.z),
+            width + 0.23,
+          );
+          drivers.push({
+            id: 20000 + vehicles.indexOf(c),
+            p: new T.Vector3(
+              c.pos.x - edge * Math.sin(yaw),
+              0,
+              c.pos.z - edge * Math.cos(yaw),
+            ),
+            yaw,
+            start: elapsed,
+          });
+        } else c.collider.setEnabled(false);
+        const body = vehicle(physics),
+          model = new T.Group();
+        model.position.copy(c.pos);
+        model.rotation.y = c.yaw;
+        physics.createCollider(
+          R.ColliderDesc.cuboid(width, 0.62, length).setFriction(0),
+          body,
+        );
+        body.setTranslation(c.pos, true);
+        body.setRotation(model.quaternion, true);
+        const car = {
+          body,
+          model,
+          name,
+          width,
+          length,
+          index,
+          yaw: c.yaw,
+          occupied: true,
+        };
+        claimed.set(c, car);
+        return car;
+      },
+    };
+  }
   const byPath = paths.map((path) => cars.filter((c) => c.path === path));
   const pedestrians = walks.map((points, i) => ({
     points,
@@ -154,6 +348,7 @@ export function traffic(
     );
   }
   let closest: { id: number; distance: number; p: T.Vector3 } | undefined;
+  const targets: { id: number; p: T.Vector3 }[] = [];
   let listeners: number[] = [];
   const waves = new Map<number, number>();
   function wave(id: number) {
@@ -166,6 +361,7 @@ export function traffic(
     elapsed += dt;
     impacts.update(elapsed);
     for (const c of activeCars) {
+      if (claimed.has(c)) continue;
       const { path, d } = c;
       const ahead = path
         .at((d + 2) % path.length)
@@ -174,7 +370,7 @@ export function traffic(
         .normalize();
       let gap = Infinity;
       for (const other of byPath[c.index])
-        if (other !== c && other.path === path)
+        if (!claimed.has(other) && other !== c && other.path === path)
           gap = Math.min(gap, ((other.d - d + path.length) % path.length) - 6);
       if (!c.index && signal(elapsed) !== "green")
         for (const mark of stop) {
@@ -222,7 +418,7 @@ export function traffic(
   const blocks = new T.InstancedMesh(
     new T.BoxGeometry(),
     new T.MeshStandardMaterial(),
-    vehicles.length * 18 + 1600,
+    vehicles.length * 22 + 3000,
   );
   const bulbs = new T.InstancedMesh(
     new T.SphereGeometry(1, 8, 6),
@@ -266,9 +462,12 @@ export function traffic(
     mesh.setColorAt(mesh.count++, color.set(paint));
   }
   const dark = "#172330";
-  function draw(observer: R.Vector, night: boolean) {
+  const detours = new Map<number, number>();
+  const blockers = new Map<number, R.Collider>();
+  function draw(observer: R.Vector, night: boolean, onFoot: boolean) {
     select(observer);
     closest = undefined;
+    targets.length = 0;
     const people: { id: number; p: T.Vector3; yaw: number; gait: number }[] =
       [];
     for (const person of activeWalks) {
@@ -295,6 +494,15 @@ export function traffic(
     blocks.count = bulbs.count = heads.count = wheels.count = 0;
     let visible = 0;
     for (const c of vehicles) {
+      const owned = claimed.get(c);
+      if (owned) {
+        const p = owned.body.translation();
+        c.pos.set(p.x, p.y, p.z);
+        c.yaw = owned.yaw;
+        c.speed = owned.occupied
+          ? Math.hypot(owned.body.linvel().x, owned.body.linvel().z)
+          : -1;
+      }
       if (Math.hypot(observer.x - c.pos.x, observer.z - c.pos.z) > 210)
         continue;
       if (c.speed >= 0) visible++;
@@ -335,15 +543,28 @@ export function traffic(
           0,
           bulbs,
         );
-        part(0, 1.08, -0.03, 0.47, 0.65, 0.34, "#326167", -0.16);
-        part(0, 1.56, -0.1, 0.42, 0.45, 0.43, tuk ? "#a56b44" : dark, 0, heads);
+        if (c.speed >= 0) {
+          part(0, 1.08, -0.03, 0.47, 0.65, 0.34, "#326167", -0.16);
+          part(
+            0,
+            1.56,
+            -0.1,
+            0.42,
+            0.45,
+            0.43,
+            tuk ? "#a56b44" : dark,
+            0,
+            heads,
+          );
+        }
         if (tuk) {
           part(0, 1.92, 0.17, 1.52, 0.17, 2.4, "#1d4d40");
           part(0, 0.88, 1.14, 1.36, 0.74, 0.15, c.color);
         } else part(0, 0.32, 0.73, 0.19, 0.64, 0.64, dark, 0, wheels);
         for (const s of [-1, 1]) {
-          part(0.26 * s, 1.11, -0.29, 0.14, 0.15, 0.6, "#326167", -0.24);
-          part(0.2 * s, 0.69, -0.02, 0.16, 0.51, 0.23, dark);
+          if (c.speed >= 0)
+            part(0.26 * s, 1.11, -0.29, 0.14, 0.15, 0.6, "#326167", -0.24);
+          if (c.speed >= 0) part(0.2 * s, 0.69, -0.02, 0.16, 0.51, 0.23, dark);
           if (tuk) {
             part(0.58 * s, 0.32, 0.81, 0.19, 0.64, 0.64, dark, 0, wheels);
             part(0.62 * s, 1.38, 1, 0.08, 1.1, 0.08, dark);
@@ -388,6 +609,81 @@ export function traffic(
           0,
           bulbs,
         );
+      }
+    }
+    // Diogo Leite: river stalls to the north, café terraces to the south.
+    if (Math.hypot(observer.x + 175, observer.z - 870) < 300) {
+      for (const { quay, angle, planters, cafe, d, props } of terraces) {
+        function fallen(z: number, paint: string, radius: number) {
+          const item = props.get(z)!;
+          if (item.start < 0) return false;
+          const t = Math.min(1, (elapsed - item.start) * 2.8);
+          if (item.broken) {
+            for (let i = 0; i < 5; i++) {
+              part(
+                item.direction * t * (0.24 + i * 0.21),
+                0.09 + 0.45 * Math.sin(t * Math.PI),
+                z + Math.cos(i * 4) * t * 0.55,
+                0.39,
+                0.12,
+                0.17,
+                paint,
+                i * t,
+              );
+            }
+            return true;
+          }
+          const tilt = (item.direction * t * t * Math.PI) / 2;
+          base.multiply(
+            new T.Matrix4().makeTranslation(
+              item.direction * radius * t,
+              Math.abs(Math.sin(tilt)) * radius,
+              0,
+            ),
+          );
+          base.multiply(new T.Matrix4().makeRotationZ(-tilt));
+          return false;
+        }
+        place(quay, angle);
+        const cream = "#fff3d7",
+          wood = "#805133";
+        part(0, 2.52, 0, 3.8, 0.15, 4, cream);
+        part(0, 2.72, 0, 2.7, 0.28, 2.95, cream);
+        part(0, 2.97, 0, 1.35, 0.24, 1.5, cream);
+        for (const x of [-1.7, 1.7])
+          for (const z of [-1.8, 1.8])
+            part(x, 1.25, z, 0.065, 2.5, 0.065, cream);
+        part(1, 0.49, 0, 0.8, 0.98, 3, wood);
+        for (const z of [-1, 0, 1])
+          part(1, 1.05, z, 0.5, 0.18, 0.84, z ? "#da9135" : "#a82f25");
+        place(planters, angle);
+        part(0, 0.07, 0, 1.05, 0.11, 12, "#799151");
+        for (const z of [-4, 4]) {
+          place(planters, angle);
+          if (fallen(z, "#625852", 0.31)) continue;
+          part(0, 0.37, z, 0.61, 0.64, 0.61, "#625852");
+          part(0, 1.02, z, 0.1, 1, 0.1, wood);
+          part(0, 1.55, z, 0.85, 0.85, 0.85, "#53682c", 0, heads);
+        }
+        place(cafe, angle);
+        if ([-1.65, 1.65].some((key) => props.get(key)!.start < 0))
+          part(0, 2.7, 0, 3, 0.14, 6, d % 3 ? cream : "#305748");
+        for (const z of [-1.65, 1.65]) {
+          place(cafe, angle);
+          if (props.get(z)!.start < 0) part(0, 1.31, z, 0.07, 2.65, 0.07, dark);
+          if (!fallen(z, wood, 0.62)) {
+            part(0, 0.39, z, 0.14, 0.78, 0.14, wood);
+            part(0, 0.78, z, 1.25, 0.1, 1.1, wood);
+          }
+          for (const sign of [-1, 1]) {
+            place(cafe, angle);
+            if (fallen(z + sign * 0.8, wood, 0.25)) continue;
+            part(0, 0.44, z + sign * 0.8, 0.5, 0.08, 0.51, wood);
+            part(0, 0.71, z + sign * 1.04, 0.5, 0.58, 0.07, wood);
+            for (const x of [-0.19, 0.19])
+              part(x, 0.22, z + sign * 0.8, 0.06, 0.44, 0.38, dark);
+          }
+        }
       }
     }
     const phase = signal(elapsed);
@@ -453,12 +749,29 @@ export function traffic(
           gait: 0,
         });
     }
+    for (const driver of drivers) {
+      const t = elapsed - driver.start;
+      const p = driver.p
+        .clone()
+        .addScaledVector(
+          new T.Vector3(-Math.sin(driver.yaw), 0, -Math.cos(driver.yaw)),
+          Math.min(1.2, t * 1.6),
+        );
+      if (Math.hypot(p.x - observer.x, p.z - observer.z) < 85)
+        people.push({
+          id: driver.id,
+          p,
+          yaw: driver.yaw + (t > 1 ? Math.PI : 0),
+          gait: t < 1 ? 0.45 * Math.sin(t * 9) : 0,
+        });
+    }
     people.sort(
       (a, b) =>
         (a.p.x - observer.x) ** 2 +
         (a.p.z - observer.z) ** 2 -
         ((b.p.x - observer.x) ** 2 + (b.p.z - observer.z) ** 2),
     );
+    const nearby = new Set<number>();
     impacts.observe(people.slice(0, 105));
     listeners = people
       .filter(({ p }) => Math.hypot(p.x - observer.x, p.z - observer.z) < 16)
@@ -466,7 +779,37 @@ export function traffic(
     for (const { id: i, p, yaw, gait } of people.slice(0, 105)) {
       const distance = Math.hypot(observer.x - p.x, observer.z - p.z);
       const hit = impacts.pose(i, p, elapsed);
-      if (!hit && !closest && distance < 8) {
+      if (onFoot && !hit && distance < 5) {
+        nearby.add(i);
+        // Follow a continuous semicircle around a stationary player.
+        if (gait !== 0 && distance < 1.12) {
+          const dx = Math.cos(yaw),
+            dz = -Math.sin(yaw);
+          const lateral = (p.x - observer.x) * dx + (p.z - observer.z) * dz;
+          const sign = detours.get(i) ?? (Math.sign(lateral) || 1);
+          detours.set(i, sign);
+          const offset = (1.12 - distance) * sign;
+          p.x += dx * offset;
+          p.z += dz * offset;
+        } else detours.delete(i);
+        const separation = Math.hypot(p.x - observer.x, p.z - observer.z);
+        if (gait !== 0 && separation < 0.5) {
+          const angle = Math.atan2(p.x - observer.x, p.z - observer.z);
+          p.x = observer.x + 0.72 * Math.sin(angle);
+          p.z = observer.z + 0.72 * Math.cos(angle);
+        }
+        let collider = blockers.get(i);
+        if (!collider) {
+          collider = physics.createCollider(
+            R.ColliderDesc.capsule(0.54, 0.34)
+              .setFriction(0)
+              .setCollisionGroups(0x00020004),
+          );
+          blockers.set(i, collider);
+        }
+        collider.setTranslation({ x: p.x, y: height(p.x, p.z) + 0.87, z: p.z });
+      }
+      if (!hit && ((!closest && distance < 8) || distance < 2.1)) {
         const origin = new T.Vector3(observer.x, observer.y + 1, observer.z);
         const ray = p
           .clone()
@@ -479,9 +822,12 @@ export function traffic(
             len,
             true,
             R.QueryFilterFlags.ONLY_FIXED,
+            0x00010001,
           )
-        )
-          closest = { id: i, distance, p };
+        ) {
+          closest ??= { id: i, distance, p };
+          if (distance < 2.1) targets.push({ id: i, p });
+        }
       }
       const waving = (waves.get(i) ?? 0) > elapsed;
       place(
@@ -565,6 +911,11 @@ export function traffic(
         );
       }
     }
+    for (const [id, col] of blockers)
+      if (!nearby.has(id)) {
+        physics.removeCollider(col, true);
+        blockers.delete(id);
+      }
     for (const mesh of [blocks, bulbs, heads, wheels]) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -573,6 +924,117 @@ export function traffic(
     return { visible, phase, closest, people: Math.min(105, people.length) };
   }
   return {
+    nearest,
+    seat(p: R.Vector) {
+      let best: (typeof chairs)[number] | undefined,
+        range = 1.65;
+      for (const chair of chairs) {
+        const { item, table, pos } = chair;
+        if (
+          item.start >= 0 ||
+          table.start >= 0 ||
+          Math.abs(pos.y + 0.9 - p.y) > 1
+        )
+          continue;
+        const dx = pos.x - p.x,
+          dz = pos.z - p.z,
+          d = Math.hypot(dx, dz);
+        if (d >= range || d < 0.01) continue;
+        const wall = physics.castRay(
+          new R.Ray(
+            { x: p.x, y: p.y + 0.22, z: p.z },
+            { x: dx / d, y: 0, z: dz / d },
+          ),
+          d,
+          true,
+          R.QueryFilterFlags.ONLY_FIXED,
+          0x00010001,
+        );
+        if (!wall) {
+          best = chair;
+          range = d;
+        }
+      }
+      return best;
+    },
+    // Remove furniture from the solver before it can cancel the car's speed.
+    damage(body: R.RigidBody, before: R.Vector) {
+      const speed = Math.hypot(before.x, before.z);
+      if (speed < 0.01) return;
+      const p = body.translation(),
+        shape = body.collider(0).shape;
+      const contacts = new Set<Item>();
+      const steps = Math.max(1, Math.ceil(speed / 18));
+      for (let i = 0; i <= steps; i++) {
+        const t = i / (steps * 60);
+        physics.intersectionsWithShape(
+          { x: p.x + before.x * t, y: p.y, z: p.z + before.z * t },
+          body.rotation(),
+          shape,
+          (other) => {
+            const item = items.get(other.handle);
+            if (item && item.start < 0) contacts.add(item);
+            return true;
+          },
+          R.QueryFilterFlags.ONLY_FIXED,
+        );
+      }
+      if (contacts.size)
+        body.setLinvel(
+          { x: before.x * 0.91, y: before.y, z: before.z * 0.91 },
+          true,
+        );
+      for (const item of contacts) {
+        item.start = elapsed;
+        item.broken = speed >= 10;
+        item.direction =
+          Math.sign(
+            before.x * Math.cos(item.angle) - before.z * Math.sin(item.angle),
+          ) || 1;
+        item.collider.setEnabled(false);
+      }
+    },
+    reset() {
+      for (const item of items.values())
+        if (item.start >= 0) {
+          item.start = -1;
+          item.collider.setEnabled(true);
+        }
+      for (const collider of blockers.values())
+        physics.removeCollider(collider, true);
+      blockers.clear();
+      detours.clear();
+      for (const [c, owned] of claimed) {
+        physics.removeRigidBody(owned.body);
+        if ("body" in c) {
+          c.body.setEnabled(true);
+          c.pos = c.path.at(c.d);
+          c.pos.y = height(c.pos.x, c.pos.z) + 0.65;
+          c.speed = 0;
+        } else {
+          c.collider.setEnabled(true);
+          const p = c.collider.translation();
+          c.pos.set(p.x, p.y, p.z);
+          c.yaw = parking[parked.indexOf(c)][2];
+          c.speed = -1;
+        }
+      }
+      claimed.clear();
+      drivers.length = 0;
+      lastX = Infinity;
+    },
+    punch(p: R.Vector, yaw: number) {
+      for (const target of targets) {
+        const dx = target.p.x - p.x,
+          dz = target.p.z - p.z,
+          d = Math.hypot(dx, dz);
+        if (d > 1.8 || -dx * Math.sin(yaw) - dz * Math.cos(yaw) < 0.25 * d)
+          continue;
+        impacts.strike(elapsed, target.id, target.p, dx, dz);
+        return true;
+      }
+      return false;
+    },
     draw,
     step,
     wave,

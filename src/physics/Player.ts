@@ -9,7 +9,12 @@ export function createPlayer(
   const body = world.createRigidBody(
     R.RigidBodyDesc.dynamic().lockRotations().setCcdEnabled(true),
   );
-  world.createCollider(R.ColliderDesc.capsule(0.57, 0.33).setFriction(0), body);
+  world.createCollider(
+    R.ColliderDesc.capsule(0.57, 0.33)
+      .setCollisionGroups(0x0004ffff)
+      .setFriction(0),
+    body,
+  );
   const root = new T.Group(),
     torso = new T.Group();
   root.add(torso);
@@ -32,6 +37,9 @@ export function createPlayer(
       new T.MeshStandardMaterial({ color }),
     );
     mesh.position.set(x, y, z);
+    if (color === navy && parent !== torso) mesh.name = "trousers";
+    if (color === "#ff632d") mesh.name = "cap";
+    if (color === coat) mesh.name = "coat";
     mesh.castShadow = true;
     parent.add(mesh);
   }
@@ -42,10 +50,25 @@ export function createPlayer(
   box(torso, "#ff632d", 0, 1.77, -0.17, 0.31, 0.05, 0.22);
   box(torso, navy, 0, 1.19, 0.18, 0.36, 0.45, 0.18);
   box(torso, "#f59449", 0, 1.13, 0.28, 0.26, 0.14, 0.04);
+  const hair = "#382329";
+  for (const s of [-1, 1]) {
+    box(torso, hair, s * 0.066, 1.66, -0.143, 0.072, 0.014, 0.017);
+    box(torso, navy, s * 0.065, 1.625, -0.146, 0.035, 0.033, 0.014);
+    box(torso, skin, s * 0.148, 1.598, 0, 0.039, 0.08, 0.063);
+    box(torso, hair, s * 0.124, 1.55, -0.075, 0.035, 0.095, 0.075);
+    box(torso, navy, s * 0.166, 1.145, -0.15, 0.095, 0.025, 0.014);
+  }
+  box(torso, skin, 0, 1.584, -0.153, 0.047, 0.06, 0.045);
+  box(torso, hair, 0, 1.505, -0.098, 0.246, 0.086, 0.096);
+  box(torso, "#c37959", 0, 1.536, -0.15, 0.084, 0.013, 0.012);
+  box(torso, navy, 0, 1.19, -0.154, 0.017, 0.57, 0.012);
+  box(torso, navy, 0, 1.454, 0, 0.39, 0.092, 0.326);
   const limbs = [-1, 1].map((side) => {
     const arm = new T.Group(),
       leg = new T.Group(),
       shin = new T.Group();
+    arm.name = "arm" + side;
+    leg.name = "leg" + side;
     arm.position.set(0.31 * side, 1.41, 0);
     leg.position.set(0.135 * side, 0.91, 0);
     shin.position.y = -0.41;
@@ -119,5 +142,18 @@ export function createPlayer(
           ? "A caminhar"
           : "A pé";
   }
-  return { body, root, step, animate, grounded };
+  function sit(pos: T.Vector3, yaw: number) {
+    root.position.copy(pos);
+    root.position.y -= 0.33;
+    root.rotation.y = yaw;
+    torso.position.y = 0;
+    shadow.position.y = 0.39;
+    for (const { arm, leg, shin } of limbs) {
+      leg.rotation.x = Math.PI / 2;
+      shin.rotation.x = -Math.PI / 2;
+      arm.rotation.x = 0.65;
+    }
+    return "Sentado";
+  }
+  return { body, root, step, animate, grounded, sit };
 }

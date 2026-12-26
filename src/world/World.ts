@@ -31,54 +31,13 @@ export function batch(parts: T.BufferGeometry[], color: string) {
 export function streets(m: MapData, scene: T.Scene) {
   const water = batch(
     m.water.map((r) =>
-      new T.ShapeGeometry(shape(r)).rotateX(-Math.PI / 2).translate(0, 3.04, 0),
+      new T.ShapeGeometry(shape(r))
+        .rotateX(-Math.PI / 2)
+        .translate(0, -0.94, 0),
     ),
-    "#258699",
+    "#275464",
   );
   scene.add(water);
-  const [[x, z], [a, b]] = m.bridge,
-    L = Math.hypot(x - a, z - b);
-  const beams: T.BufferGeometry[] = [];
-  function beam(
-    i: number,
-    h: number,
-    j: number,
-    k: number,
-    u: number,
-    w = 0.65,
-  ) {
-    beams.push(
-      new T.BoxGeometry(Math.hypot(j - i, k - h) + 0.2, w, w)
-        .rotateZ(Math.atan2(k - h, j - i))
-        .translate((i + j) / 2, (h + k) / 2, u),
-    );
-  }
-  beam(0, -4.47, L, -4.47, 0, 9);
-  beam(0, 44, L, 44, 0, 9);
-  for (const u of [-5, 5]) {
-    for (const t of [-48, -24, 0, L, L + 24, L + 48]) {
-      beam(t, 0, t, 49, u, 2);
-      beam(t - 3, 0, t + 3, 0, u, 6);
-    }
-    beam(-55, 49, L + 55, 49, u, 1.4);
-    beam(0, 1, L, 1, u);
-    for (let i = 0; i < 32; i++) {
-      const arc = (n: number) => 4 + 36 * (1 - (n / 16 - 1) ** 2);
-      const s = (i * L) / 32,
-        t = s + L / 32;
-      beam(s, arc(i), t, arc(i + 1), u, 1.3);
-      beam(s, arc(i) + 3, t, arc(i + 1) + 3, u);
-      beam(s, arc(i), t, arc(i + 1) + 3, u, 0.4);
-      beam(s, arc(i), s, 49, u);
-      beam(s, arc(i), t, 49, u, 0.36);
-      beam(s, 45, t, 49, u);
-      beam(s, 0, s, 1, u, 0.25);
-    }
-  }
-  const arch = batch(beams, "#334958");
-  arch.rotation.y = Math.atan2(z - b, a - x);
-  arch.position.set(x, 3.06, z);
-  scene.add(arch);
   return water;
 }
 function pitchedRoof(r: Point[], y: number) {
@@ -104,13 +63,13 @@ function glazing() {
   for (let y = 0; y < 48; y++)
     for (let x = 0; x < 32; x++) {
       const edge = x < 3 || x > 28 || y < 3 || y > 44;
-      const frame = x === 15 || x === 16 || y === 22 || y === 23;
+      const frame = x === 15 || x === 16 || y === 15 || y === 31;
       pixels.set(
         edge
           ? [231, 218, 191, 255]
           : frame
-            ? [173, 167, 151, 255]
-            : [31 + y / 2, 50 + y, 60 + y, 255],
+            ? [30, 54, 46, 255]
+            : [21 + y / 3, 37 + y * 0.6, 43 + y * 0.65, 255],
         (y * 32 + x) * 4,
       );
     }
@@ -144,12 +103,13 @@ export function sector(
       .rotateX(-Math.PI / 2)
       .translate(0, low, 0);
     wallUV(g, base);
-    parts[id % 5].push(g);
-    parts[5].push(
-      new T.ExtrudeGeometry(s, { depth: 0.38, bevelEnabled: false })
-        .rotateX(-Math.PI / 2)
-        .translate(0, base + h, 0),
-    );
+    parts[id === 229772731 ? 3 : id % 5].push(g);
+    if (id !== 210461448)
+      parts[5].push(
+        new T.ExtrudeGeometry(s, { depth: 0.38, bevelEnabled: false })
+          .rotateX(-Math.PI / 2)
+          .translate(0, base + h, 0),
+      );
     if (r.length === 1 && r[0].length === 5 && id % 5 !== 0)
       parts[5].push(pitchedRoof(r[0], base + h + 0.37));
     for (const ring of r)
@@ -157,11 +117,20 @@ export function sector(
         const [a, b] = ring[i],
           len = Math.hypot(x - a, z - b),
           yaw = Math.atan2(b - z, x - a);
+        if (id === 210461448 || id === 365610859 || id === 229772731) return;
         if (len < 0.1 || (id === 1159533444 && x < 43 && a < 43)) return;
         const n = Math.floor(len / 3);
         for (let j = 0; j < n; j++) {
           const t = (j + 0.5) / n;
           for (let y = 1.6; y < h - 1; y += 3.4) {
+            if (
+              y === 1.6 &&
+              Math.abs(a + t * (x - a) + 231.76) < 5.4 &&
+              Math.abs(
+                b + t * (z - b) - 924.35 + 0.317 * (a + t * (x - a) + 231.76),
+              ) < 0.8
+            )
+              continue;
             const door = y === 1.6 && j === 0;
             const matrix = new T.Matrix4().makeRotationY(yaw);
             matrix.setPosition(a + t * (x - a), base + y, b + t * (z - b));

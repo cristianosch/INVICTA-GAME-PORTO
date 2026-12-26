@@ -1,0 +1,23 @@
+import { test, expect } from "@playwright/test";
+test("Rádio ao volante", async ({ page }) => {
+  test.setTimeout(100000);
+  await page.goto("/?inicio=ponte");
+  await page.locator("#play").click({ timeout: 45000 });
+  await expect(page.locator("#hint")).toContainText("Entrar");
+  await page.keyboard.press("f");
+  const radio = page.locator("#radio");
+  await expect(radio).toContainText("Nova Era");
+  await page.keyboard.press("q");
+  await expect(page.locator("#tuner")).toBeVisible();
+  await page.screenshot({ path: "docs/radio.png" });
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await expect(radio).toContainText("Rádio Nova");
+  await page.keyboard.press("v");
+  await expect(radio).toContainText("Sem som");
+  await page.keyboard.press("v");
+  await page.waitForTimeout(1400);
+  console.log(await radio.textContent());
+  await page.keyboard.press("f");
+  await expect(radio).toBeHidden();
+});

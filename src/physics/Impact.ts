@@ -10,6 +10,16 @@ export class Impacts {
   observe(people: { id: number; p: T.Vector3 }[]) {
     this.people = people;
   }
+  strike(start: number, id: number, p: T.Vector3, x: number, z: number) {
+    const scale = 0.85 / Math.max(0.01, Math.hypot(x, z));
+    this.hits.set(id, {
+      start,
+      origin: p.clone(),
+      dx: x * scale,
+      dz: z * scale,
+      hard: false,
+    });
+  }
   check(
     now: number,
     pos: Position,

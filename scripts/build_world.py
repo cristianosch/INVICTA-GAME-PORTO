@@ -95,3 +95,8 @@ save('districts.json',districts(roads,chunks,river,routes,g,line(112516904)))
 
 from porto_detail import detail
 detail(area, local, trees, ways, line, rings, save)
+
+from clearance import process
+process(out)
+meta['count']=json.loads((out/'manifest.json').read_bytes())['count']
+Path('data/processed/report.json').write_text(json.dumps(meta))

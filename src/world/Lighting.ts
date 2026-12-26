@@ -1,9 +1,20 @@
+import type R from "@dimforge/rapier3d-compat";
+import { post } from "../physics/Scenery";
 import * as T from "three";
 import { nearbyInstances } from "./Visibility";
 import type { Point } from "./World";
 import type { Ground } from "./Terrain";
 
-export function cityLights(scene: T.Scene, points: Point[], height: Ground) {
+export function cityLights(
+  scene: T.Scene,
+  points: Point[],
+  height: Ground,
+  physics: R.World,
+) {
+  points = points.filter(
+    ([x, z]) => !(x > -70 && x < -50 && Math.abs(z - 311) < 4),
+  );
+  for (const [x, z] of points) post(physics, x, height(x, z), z, 0.105);
   const metal = new T.MeshStandardMaterial({ color: "#26343b" });
   const glass = new T.MeshStandardMaterial({
     color: "#ffebba",

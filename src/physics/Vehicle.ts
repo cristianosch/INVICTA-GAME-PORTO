@@ -92,6 +92,17 @@ export function car(paint = "#f35520") {
       for (let i = 0; i < rgb.length; i += 3)
         child.material.color.toArray(rgb, i);
       geo.setAttribute("color", new T.BufferAttribute(rgb, 3));
+      geo.setAttribute(
+        "paint",
+        new T.BufferAttribute(
+          new Uint8Array(rgb.length / 3).fill(
+            Number(
+              child.material.color.getHex() === new T.Color(paint).getHex(),
+            ),
+          ),
+          1,
+        ),
+      );
       pieces.push(geo);
       child.removeFromParent();
       child.material.dispose();
@@ -100,6 +111,19 @@ export function car(paint = "#f35520") {
       mergeGeometries(pieces),
       new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.38 }),
     );
+    // Reflexo estilizado do horizonte nos vidros e na pintura.
+    shell.material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        `
+     vec3 reflected=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+     float fresnel=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+     float band=smoothstep(-.05,.08,reflected.y)*(1.-smoothstep(.08,.75,reflected.y));
+     float lightLevel=clamp(length(outgoingLight)*1.6,.035,1.);
+     outgoingLight+=vec3(.69,.82,1.)*lightLevel*(.045+.32*fresnel+.13*band)*smoothstep(-.3,.1,reflected.y);
+     #include <opaque_fragment>`,
+      );
+    };
     shell.castShadow = true;
     group.add(shell);
   }

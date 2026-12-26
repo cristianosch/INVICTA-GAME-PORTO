@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 test("Conduzir a mota e o tuk-tuk em Gaia", async ({ page }) => {
   test.setTimeout(120000);
+  await page.route("https://**", (route) => route.abort());
   await page.goto("/");
   await page.locator("#play").click({ timeout: 50000 });
   // Walk to the right of the orange coupé, then along the parked vehicles.
@@ -18,6 +19,12 @@ test("Conduzir a mota e o tuk-tuk em Gaia", async ({ page }) => {
   await page.keyboard.up("w");
   await page.keyboard.press("f");
   await expect(page.locator("#status")).toHaveText("Mota");
+  await expect(page.locator("#radio")).toBeVisible();
+  await page.keyboard.press("q");
+  await expect(page.locator("#tuner")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#tuner")).toBeHidden();
   await page.keyboard.down("w");
   await expect(page.locator("output")).not.toHaveText("0");
   await page.keyboard.up("w");
@@ -36,6 +43,12 @@ test("Conduzir a mota e o tuk-tuk em Gaia", async ({ page }) => {
   await page.keyboard.up("w");
   await page.keyboard.press("f");
   await expect(page.locator("#status")).toHaveText("Tuk-tuk");
+  await expect(page.locator("#radio")).toBeVisible();
+  await page.keyboard.press("q");
+  await expect(page.locator("#tuner")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#tuner")).toBeHidden();
   await page.keyboard.down("w");
   await expect(page.locator("output")).not.toHaveText("0");
   await page.keyboard.up("w");

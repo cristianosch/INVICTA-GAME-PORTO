@@ -237,6 +237,7 @@ aside {
 #destination:empty {
   display: none;
 }
+#homeLink:not([hidden]),
 #switchStart:not([hidden]) {
   display: block;
   color: #ffaf83;
@@ -286,4 +287,220 @@ aside:has(.large) #destination {
   color: #ffaf83;
   margin: 10px 0;
   font-weight: bold;
+}
+#radio {
+  position: absolute;
+  right: 3vw;
+  top: calc(4vh + 97px);
+  background: #10202bea;
+  font: bold 14px system-ui;
+  color: #ffe1a3;
+  padding: 10px 15px;
+  border-radius: 10px;
+  border-left: 3px solid coral;
+}
+#tuner {
+  min-width: 0;
+  width: min(92vw, 78vh, 490px);
+  height: auto;
+  aspect-ratio: 1;
+  padding: 0;
+  background: radial-gradient(
+    circle,
+    #112631 24%,
+    #142631c9 62%,
+    #caad74 63%,
+    transparent 63.5%
+  );
+  border: 0;
+  color: white;
+  overflow: visible;
+  text-align: center;
+}
+#tuner::backdrop {
+  background: #07141cb0;
+  backdrop-filter: blur(5px);
+}
+#tuner b,
+#tuner span {
+  position: absolute;
+  left: 25%;
+  width: 50%;
+  top: 42%;
+  font: 700 clamp(12px, 3vmin, 19px) system-ui;
+  letter-spacing: 0.07em;
+}
+#tuner span {
+  top: 51%;
+  font: 12px/1.6 system-ui;
+  color: #ebd5af;
+}
+#tuner button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 22%;
+  height: 22%;
+  margin: 0;
+  padding: 0;
+  background: #163644;
+  color: white;
+  border: 2px solid #73919a;
+  border-radius: 50%;
+  font: 700 clamp(11px, 2vmin, 16px) system-ui;
+}
+#tuner button:focus,
+#tuner button:hover {
+  background: #ffbf78;
+  color: #162636;
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+#housePanel,
+#interior,
+#venue {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #10232df2;
+  color: #fff4db;
+  z-index: 3;
+  border-bottom: 3px solid #e8ab57;
+  text-align: center;
+  padding: 12px 22px;
+  border-radius: 10px;
+  font: 15px/1.6 system-ui;
+}
+#housePanel,
+#interior {
+  bottom: 4vh;
+  width: min(94vw, 540px);
+}
+#housePanel b,
+#interior b {
+  color: #ffd590;
+  font-size: 19px;
+}
+#venue {
+  top: 3vh;
+  font-size: 13px;
+}
+aside canvas:not(.large) {
+  border-radius: 16px;
+  border: 2px solid #dbceb2;
+}
+#cityGuide {
+  position: absolute;
+  right: 3vw;
+  bottom: calc(4vh + 108px);
+  background: #10202bf2;
+  color: #ffdea2;
+  pointer-events: auto;
+  padding: 10px 15px;
+  border-radius: 10px;
+  margin: 0;
+  font: 700 14px system-ui;
+}
+aside:has(.large) #cityGuide {
+  display: none;
+}
+dialog.guide {
+  margin: auto 2.5vw auto auto;
+  padding: 18px 20px;
+  width: min(350px, 95vw);
+  max-height: 94vh;
+  min-width: 0;
+  background: #102633f7;
+  color: #fff4dc;
+  border: 1px solid #e8c99244;
+  line-height: 1.35;
+  box-shadow: 0 12px 42px #0005;
+}
+.guide::backdrop {
+  background: linear-gradient(90deg, transparent 45%, #10263366);
+}
+.guide header {
+  display: flex;
+  align-items: center;
+  font: bold 11px system-ui;
+  letter-spacing: 0.14em;
+  color: #ffce81;
+  gap: 12px;
+  padding: 5px 0;
+}
+.guide #close {
+  line-height: 1;
+  color: #ffdea2;
+}
+.guide figure {
+  margin: 12px 0;
+}
+.guide img {
+  display: block;
+  width: 100%;
+  height: min(32vh, 270px);
+  object-fit: contain;
+  background: #0a1a22;
+  border-radius: 8px;
+}
+.guide figcaption {
+  font-size: 10px;
+  margin-top: 6px;
+  color: #c1ced1;
+}
+.guide figcaption a:hover {
+  text-decoration: underline;
+}
+.guide small {
+  font: bold 11px system-ui;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #ffce81;
+}
+.guide h2 {
+  font: normal 28px Georgia;
+  margin: 5px 0;
+}
+.guide article p {
+  font: 14px/1.48 system-ui;
+  color: #e0e7e5;
+  margin: 8px 0 16px;
+}
+.guide nav {
+  display: flex;
+  gap: 8px;
+}
+.guide nav button,
+.guide select {
+  padding: 10px;
+  margin: 0;
+  background: #244454;
+  border-radius: 7px;
+  min-width: 42px;
+}
+.guide #guideRoute {
+  flex: 1;
+  background: #ffca81;
+  color: #142532;
+}
+.guide select {
+  margin-top: 8px;
+  width: 100%;
+  font-size: 14px;
+}
+@media (max-width: 700px) {
+  dialog.guide {
+    margin: auto auto 1vh;
+    max-height: 53vh;
+  }
+  .guide img {
+    height: 20vh;
+  }
+}
+body:has(.guide[open]) aside {
+  visibility: hidden;
+}
+.guide button:focus-visible,
+.guide select:focus-visible {
+  outline: 2px solid #ffca81;
+  outline-offset: 2px;
 }

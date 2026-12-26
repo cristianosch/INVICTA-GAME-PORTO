@@ -1,10 +1,17 @@
+import type R from "@dimforge/rapier3d-compat";
+import { post } from "../physics/Scenery";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Ground } from "./Terrain";
 import type { MapData } from "./World";
 
 // The street axis is mapped. The kerb and lantern spacing are illustrative.
-export function promenade(scene: T.Scene, m: MapData, height: Ground) {
+export function promenade(
+  scene: T.Scene,
+  m: MapData,
+  height: Ground,
+  physics: R.World,
+) {
   const road = m.roads.find(({ p }) =>
     p.some(([x, z]) => x === m.spawn[1][0] && z === m.spawn[1][1]),
   );
@@ -31,6 +38,7 @@ export function promenade(scene: T.Scene, m: MapData, height: Ground) {
     stone: T.BufferGeometry[] = [];
   for (let d = 9; d < length - 2; d += 21) {
     const p = edge(d, road.w / 2 + 1.1);
+    post(physics, p.x, p.y, p.z, 0.18);
     const pool = new T.Mesh(
       new T.PlaneGeometry(8, 8),
       new T.ShaderMaterial({

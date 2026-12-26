@@ -1,3 +1,4 @@
+import { post } from "../physics/Scenery";
 import { nearbyInstances } from "./Visibility";
 import * as T from "three";
 import R from "@dimforge/rapier3d-compat";
@@ -56,7 +57,13 @@ function pavement(m: MapData, gardens: Point[][][]) {
   for (const layer of [0, 1, 2]) {
     ctx.strokeStyle = ["#ff0000", "#00ff00", "#00ffff"][layer];
     if (layer === 2) ctx.setLineDash([2.5, 4]);
-    for (const { w, p } of m.roads) {
+    for (const { w, p, name } of m.roads) {
+      if (
+        layer === 2 &&
+        (name === "Rua do Cais da Ribeira" ||
+          name === "Avenida de Gustavo Eiffel")
+      )
+        continue;
       ctx.lineWidth = [w + 2, w, 0.62][layer];
       ctx.beginPath();
       ctx.moveTo(...p[0]);
@@ -76,14 +83,47 @@ export async function terrain(
   scene: T.Scene,
   physics: R.World,
 ) {
-  const [buffer, trees, gardens] = await Promise.all([
+  const [buffer, treeData, gardens] = await Promise.all([
     fetch(base + "/terrain/porto.bin").then((r) => r.arrayBuffer()),
     fetch(base + "/terrain/trees.json").then(
       (r) => r.json() as Promise<[number, number, number?][]>,
     ),
     fetch(base + "/terrain/gardens.json").then((r) => r.json()),
   ]);
-  const { mesh, height } = grid(new Int16Array(buffer));
+  const values = new Int16Array(buffer);
+  // Level the quay and the avenue across their widths, taper into the hillside.
+  for (const road of m.roads) {
+    if (
+      ![
+        "Avenida de Gustavo Eiffel",
+        "Rua da Ribeira Negra",
+        "Rua do Cais da Ribeira",
+      ].includes(road.name ?? "")
+    )
+      continue;
+    for (let j = 1; j < road.p.length; j++) {
+      const [x, z] = road.p[j - 1],
+        [a, b] = road.p[j],
+        length = Math.hypot(a - x, b - z);
+      for (let i = 0; i < values.length; i++) {
+        const u = (i % 231) * 10 - 1250 - x,
+          v = Math.floor(i / 231) * 10 - 850 - z;
+        const t = T.MathUtils.clamp(
+          (u * (a - x) + v * (b - z)) / (length * length || 1),
+          0,
+          1,
+        );
+        const d = Math.hypot(u - t * (a - x), v - t * (b - z));
+        if (d < 32)
+          values[i] = Math.min(values[i], 306 + Math.max(0, d - 15) * 44);
+      }
+    }
+  }
+  // Retirar o piso de colisão submerso sob a rampa e o pontão.
+  for (let z = 560; z <= 600; z += 10)
+    for (let x = 30; x <= 70; x += 10)
+      values[(z / 10 + 85) * 231 + x / 10 + 125] = -600;
+  const { mesh, height } = grid(values);
   const floor = new T.Mesh(
     mesh,
     new T.MeshStandardMaterial({ map: pavement(m, gardens) }),
@@ -93,6 +133,7 @@ export async function terrain(
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <map_fragment>",
       `
+    vec2 loc=vec2(vMapUv.x,1.-vMapUv.y)*2300.-vec2(1250.,850.);
     vec3 mask=texture2D(map,vMapUv).rgb;
     vec3 paving=mix(vec3(.53,.46,.37),vec3(.76,.68,.53),smoothstep(.38,.62,mask.r));
     vec2 slab=vMapUv*vec2(3833.,5750.);
@@ -106,7 +147,24 @@ export async function terrain(
     vec3 asphalt=mix(vec3(.072,.081,.099),vec3(.85,.76,.53),smoothstep(.40,.58,mask.b));
     vec2 grain=floor(vMapUv*46000.);
     float speck=fract(sin(dot(grain,vec2(12.9898,78.233)))*43758.5453);
-    diffuseColor.rgb*=mix(paving,asphalt,smoothstep(.43,.57,mask.g))*(.91+.18*speck);
+    vec2 court=abs(loc-vec2(-72.,312.));
+    if(court.x<21.&&court.y<15.){
+     mask.gb=vec2(0.);
+     paving=vec3(.48,.44,.38)*(.94+.09*stone-.22*joint*(1.-smoothstep(.15,.55,length(fwidth(slab)))));
+    }
+    float quayDist=abs(loc.y-(548.-loc.x*.18));
+    if(loc.x> -157.&&loc.x<70.&&quayDist<6.8){
+      paving=asphalt=vec3(.39,.4,.405)*(1.+(.16*(stone-.5)-.35*joint)*(1.-smoothstep(.15,.55,length(fwidth(slab)))));
+    }
+    if(loc.x>130.&&loc.x<306.88){
+      float offset=loc.y-513.97+(loc.x-171.33)*(loc.x<171.33?.283:.29155);
+      float stripe=1.-smoothstep(.07,.15+fwidth(offset),abs(offset));
+      if(abs(offset)<1.&&mod(loc.x,6.)<2.6)asphalt=mix(asphalt,vec3(.82),stripe);
+    }
+    float road=smoothstep(.43,.57,mask.g);
+    float aggregate=(speck-.5)*(1.-smoothstep(.7,3.,length(fwidth(vMapUv*46000.))));
+    asphalt*=1.+.52*aggregate;
+    diffuseColor.rgb*=mix(paving,asphalt,road)*(.91+.18*speck);
     `,
     );
   };
@@ -118,6 +176,28 @@ export async function terrain(
       new Uint32Array(mesh.index!.array),
       R.TriMeshFlags.FIX_INTERNAL_EDGES,
     ).setFriction(0),
+  );
+  // Baixar apenas o leito visível. O colisor conserva o piso da travessia.
+  const river = new Path2D();
+  for (const polygon of m.water)
+    for (const ring of polygon) {
+      river.moveTo(...ring[0]);
+      for (const pt of ring) river.lineTo(...pt);
+      river.closePath();
+    }
+  const ctx = document.createElement("canvas").getContext("2d")!;
+  const vertices = mesh.getAttribute("position");
+  for (let i = 0; i < vertices.count; i++) {
+    if (
+      vertices.getY(i) < 4 &&
+      ctx.isPointInPath(river, vertices.getX(i), vertices.getZ(i), "evenodd")
+    )
+      vertices.setY(i, -6);
+  }
+  mesh.computeVertexNormals();
+  // A ortofoto DGT 2025 mostra a frente do terreiro desimpedida.
+  const trees = treeData.filter(
+    ([x, z]) => !(x > -94 && x < -54 && z > 298 && z < 322),
   );
   const trunk = new T.InstancedMesh(
     new T.CylinderGeometry(0.13, 0.25, 4, 6),
@@ -132,6 +212,7 @@ export async function terrain(
   trees.forEach(([x, z, k], i) => {
     const y = height(x, z),
       s = 1.6 + (i % 7) * 0.17;
+    post(physics, x, y, z, 0.23);
     trunk.setMatrixAt(i, new T.Matrix4().makeTranslation(x, y + 1.9, z));
     crown.setMatrixAt(
       i,
@@ -152,58 +233,9 @@ export async function terrain(
   return {
     height,
     floorCollider,
+    floor,
     updateTrees(x: number, z: number, radius: number) {
       nearbyTrees.forEach((update) => update(x, z, radius));
     },
   };
-}
-
-export function monuments(
-  scene: T.Scene,
-  ground: Ground,
-  points: Record<string, Point>,
-) {
-  const stone = new T.MeshStandardMaterial({ color: "#aa9580" }),
-    trim = new T.MeshStandardMaterial({ color: "#e4ceaa" }),
-    slate = new T.MeshStandardMaterial({ color: "#384653" });
-  for (const [name, [x, z]] of Object.entries(points)) {
-    if (name === "bento") continue;
-    const tower = name === "clerigos";
-    for (const offset of tower ? [0] : [-10, 10]) {
-      const group = new T.Group();
-      group.position.set(x + (tower ? 0 : -14), ground(x, z), z + offset);
-      const levels = tower ? 5 : 3;
-      for (let i = 0; i < levels; i++) {
-        const w = tower ? 10 - i : 9;
-        const block = new T.Mesh(new T.BoxGeometry(w, 12, w), stone);
-        block.position.y = 6 + i * 12;
-        group.add(block);
-        const ledge = new T.Mesh(new T.BoxGeometry(w + 1, 1, w + 1), trim);
-        ledge.position.y = 12 + i * 12;
-        group.add(ledge);
-        if (i >= 2)
-          for (let k = 0; k < 4; k++) {
-            const angle = (k * Math.PI) / 2;
-            const bell = new T.Mesh(
-              new T.CapsuleGeometry(1.25, 3, 4, 8),
-              slate,
-            );
-            bell.position.set(
-              Math.sin(angle) * (w / 2 - 0.6),
-              i * 12 + 6,
-              Math.cos(angle) * (w / 2 - 0.6),
-            );
-            group.add(bell);
-          }
-      }
-      const spire = new T.Mesh(
-        new T.ConeGeometry(tower ? 4 : 6.5, 9, tower ? 8 : 4),
-        slate,
-      );
-      spire.rotation.y = Math.PI / 4;
-      spire.position.y = levels * 12 + 4.5;
-      group.add(spire);
-      scene.add(group);
-    }
-  }
 }

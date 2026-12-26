@@ -44,7 +44,10 @@ export function finish(material: T.MeshStandardMaterial, tiled: boolean) {
  `
      : ""
  }
- if(wall.y<.85)diffuseColor.rgb=baseStone;
+ if(wall.y<3.25)diffuseColor.rgb=mix(baseStone,vec3(.69,.58,.43),.34);
+ float cornice=abs(mod(wall.y+.13,3.4)-.13);
+ diffuseColor.rgb*=1.-.23*detail*(1.-smoothstep(.06,.21,cornice));
+ if(cornice<.052)diffuseColor.rgb=vec3(.83,.73,.58);
  if(abs(wall.y-.87)<.045)diffuseColor.rgb=vec3(.69,.64,.56);
  `,
       );

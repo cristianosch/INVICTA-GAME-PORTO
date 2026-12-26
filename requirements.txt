@@ -8,3 +8,12 @@ osmnx
 pyarrow
 pillow
 networkx
+
+httpx
+opencv-python
+tqdm
+tenacity
+python-dotenv
+imagehash
+pydantic
+pystac-client
