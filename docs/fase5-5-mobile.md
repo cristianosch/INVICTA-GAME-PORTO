@@ -8,6 +8,8 @@ Usa um navegador com WebGL 2 e roda o telemóvel na horizontal. Move o joystick 
 
 O modo tátil é automático para apontadores de baixa precisão. Para testar, acrescenta `?mobile=1` ao endereço ou `?mobile=0` para usar os controlos de computador.
 
+Na condução, arrasta o joystick para cima para acelerar e para baixo para travar. Mantém para baixo depois de parar para fazer marcha-atrás. As diagonais combinam a direção com o avanço ou recuo. Ao soltar, o veículo conserva alguma inércia. Os pedais têm prioridade sobre o movimento vertical do joystick. Nas embarcações, liga primeiro o motor.
+
 ## Teste local
 
 Numa rede privada de confiança, executa `npm run build` e depois `npm run preview -- --host 0.0.0.0`. Abre no telemóvel, na mesma rede Wi-Fi, o endereço Network indicado pelo Vite. Para instalar a aplicação web num dispositivo compatível, serve a pasta dist por HTTPS. É necessária ligação para carregar a cidade. O serviço de produção apresenta um aviso ao tentar abrir o jogo sem rede depois da primeira ativação.

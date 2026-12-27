@@ -26,17 +26,36 @@ test("Toque no mapa, condução, rádio e pausa", async ({ page }) => {
   await tap("KeyQ");
   await page.getByRole("button", { name: "Desligar", exact: true }).tap();
   await expect(pad).toBeVisible();
-  const gas = await page.locator('[data-code="KeyW"]').boundingBox();
+  const stick = (await page.locator("#stick").boundingBox())!;
+  const x = stick.x + stick.width / 2;
+  const y = stick.y + stick.height / 2;
+  await page.evaluate(() => {
+    const keys = new Set<string>();
+    for (const type of ["keydown", "keyup"] as const)
+      window.addEventListener(type, (e) => {
+        if (type === "keydown") keys.add(e.code);
+        else keys.delete(e.code);
+        document.body.dataset.drive = [...keys].sort().join(",");
+      });
+  });
   const client = await page.context().newCDPSession(page);
   await client.send("Input.dispatchTouchEvent", {
     type: "touchStart",
-    touchPoints: [{ x: gas!.x + 20, y: gas!.y + 20 }],
+    touchPoints: [{ x, y: y + stick.height * 0.4 }],
   });
   await expect(page.locator("output")).not.toHaveText("0", { timeout: 17000 });
+  const body = page.locator("body");
+  await expect(body).toHaveAttribute("data-drive", "KeyS");
+  await client.send("Input.dispatchTouchEvent", {
+    type: "touchMove",
+    touchPoints: [{ x: x + 28, y: y - 32 }],
+  });
+  await expect(body).toHaveAttribute("data-drive", "KeyD,KeyW");
   await client.send("Input.dispatchTouchEvent", {
     type: "touchEnd",
     touchPoints: [],
   });
+  await expect(body).toHaveAttribute("data-drive", "");
   await tap("Escape");
   await expect(page.locator("#play")).toBeVisible();
   expect(errors).toEqual([]);

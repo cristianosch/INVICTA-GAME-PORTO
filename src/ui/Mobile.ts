@@ -41,11 +41,21 @@ export function touchControls(
       new KeyboardEvent(down ? "keydown" : "keyup", { code }),
     );
   }
+  let held = new Set<string>();
   function hold(id: number, codes: string[]) {
-    const previous = new Set([...fingers.values()].flat());
+    const previous = held;
     if (codes.length) fingers.set(id, codes);
     else fingers.delete(id);
     const current = new Set([...fingers.values()].flat());
+    // A pedal overrides vertical stick movement without interrupting steering.
+    if (mode === "car" || mode === "boat") {
+      const pedals = [...fingers].filter(([id]) => id !== stickId);
+      if (pedals.some(([, codes]) => codes.includes("KeyS")))
+        current.delete("KeyW");
+      else if (pedals.some(([, codes]) => codes.includes("KeyW")))
+        current.delete("KeyS");
+    }
+    held = current;
     previous.forEach((k) => {
       if (!current.has(k)) send(k, false);
     });
@@ -82,11 +92,8 @@ export function touchControls(
     const codes: string[] = [];
     if (Math.abs(x) > 0.23 * Math.max(1, len))
       codes.push(x < 0 ? "KeyA" : "KeyD");
-    if (
-      mode !== "car" &&
-      mode !== "boat" &&
-      Math.abs(y) > 0.23 * Math.max(1, len)
-    )
+    const deadZone = mode === "car" || mode === "boat" ? 0.32 : 0.23;
+    if (Math.abs(y) > deadZone * Math.max(1, len))
       codes.push(y < 0 ? "KeyW" : "KeyS");
     if (mode === "foot" && len > 0.8) codes.push("ShiftLeft");
     hold(e.pointerId, codes);
@@ -142,7 +149,7 @@ export function touchControls(
     siren = button(false, "KeyL", "Sirene"),
     fight = button(false, "Punch", "Soco");
   const jump = button(false, "Space", "Saltar", true),
-    reverse = button(false, "KeyS", "Travão", true),
+    reverse = button(false, "KeyS", "Travar / Ré", true),
     gas = button(false, "KeyW", "Gás", true);
   const left = button(false, "ArrowLeft", "‹"),
     right = button(false, "ArrowRight", "›"),
@@ -197,6 +204,9 @@ export function touchControls(
       boat = mode === "boat",
       inside = mode === "shop" || mode === "home",
       world = car || boat || foot;
+    stick.ariaLabel = car || boat
+      ? "Cima para acelerar, baixo para travar e recuar, lados para virar"
+      : "Movimento";
     stick.hidden = mode === "map" || s.seated;
     for (const btn of [clear, home, shop, close]) btn.hidden = mode !== "map";
     pause.hidden = camera.hidden = !world;

@@ -295,3 +295,25 @@
     display: none;
   }
 }
+
+#touchPad:is([data-mode="car"], [data-mode="boat"]) #stick::before,
+#touchPad:is([data-mode="car"], [data-mode="boat"]) #stick::after {
+  position: absolute;
+  width: 100%;
+  text-align: center;
+  font: bold 11px system-ui;
+  color: #fff3da;
+  text-shadow: 0 1px 3px #000;
+  pointer-events: none;
+  content: "▲ GÁS";
+  top: 8%;
+}
+#touchPad:is([data-mode="car"], [data-mode="boat"]) #stick::after {
+  content: "▼ RÉ";
+  top: auto;
+  bottom: 8%;
+}
+#touchPad [data-code="KeyS"] {
+  white-space: normal;
+  line-height: 1.1;
+}
