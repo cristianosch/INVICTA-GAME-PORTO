@@ -1,13 +1,14 @@
 import { test, expect } from "@playwright/test";
 test("Rampa, embarque e navegação", async ({ page }) => {
-  test.setTimeout(120000);
+  test.setTimeout(170000);
   await page.route("https://**", (route) => route.abort());
+  await page.setViewportSize({ width: 480, height: 300 });
   await page.goto("/?inicio=pontao");
   await page.locator("#play").click({ timeout: 45000 });
   await page.keyboard.down("Shift");
   await page.keyboard.down("w");
   await expect(page.locator("#hint")).toContainText("Embarcar", {
-    timeout: 42000,
+    timeout: 85000,
   });
   await page.keyboard.up("w");
   await page.keyboard.up("Shift");

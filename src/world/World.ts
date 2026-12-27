@@ -157,7 +157,11 @@ export function sector(
   openings.forEach((list, i) => {
     if (!list.length) return;
     const mesh = new T.InstancedMesh(
-      new T.BoxGeometry(1.05, i ? 3 : 1.75, 0.21),
+      mergeGeometries([
+        new T.BoxGeometry(1.07, i ? 3 : 1.75, 0.21),
+        new T.BoxGeometry(1.32, 0.095, 0.43).translate(0, i ? 1.52 : 0.9, 0),
+        new T.BoxGeometry(1.27, 0.086, 0.34).translate(0, i ? -1.49 : -0.89, 0),
+      ]),
       new T.MeshStandardMaterial({
         color: i ? "#624237" : "#ffffff",
         map: i ? null : glazing(),
@@ -183,6 +187,7 @@ export function sector(
           );
       };
     list.forEach((m, j) => mesh.setMatrixAt(j, m));
+    mesh.receiveShadow = true;
     updates.push(nearbyInstances(mesh));
     group.add(mesh);
   });
@@ -203,6 +208,7 @@ export function sector(
       balconies.length,
     );
     balconies.forEach((mat, i) => rails.setMatrixAt(i, mat));
+    rails.castShadow = rails.receiveShadow = true;
     const select = nearbyInstances(rails);
     updates.push((x, z, r) => select(x, z, Math.min(58, r * 0.55)));
     group.add(rails);

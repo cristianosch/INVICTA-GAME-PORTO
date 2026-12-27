@@ -1,3 +1,4 @@
+import { surfaces } from "./Surfaces";
 import * as T from "three";
 
 // Project each vertical face in metres, so the tile size does not depend on
@@ -15,7 +16,12 @@ export function wallUV(g: T.BufferGeometry, base: number) {
   }
 }
 export function finish(material: T.MeshStandardMaterial, tiled: boolean) {
+  if (surfaces.plastered_wall_02_nor_gl) {
+    material.normalMap = surfaces.plastered_wall_02_nor_gl;
+    material.normalScale.setScalar(0.36);
+  }
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.plaster = { value: surfaces.plastered_wall_02_diff };
     shader.vertexShader =
       "varying vec2 wall;\n" +
       shader.vertexShader.replace(
@@ -23,7 +29,7 @@ export function finish(material: T.MeshStandardMaterial, tiled: boolean) {
         "#include <begin_vertex>\nwall=uv;",
       );
     shader.fragmentShader =
-      "varying vec2 wall;\n" +
+      "varying vec2 wall;uniform sampler2D plaster;\n" +
       shader.fragmentShader.replace(
         "#include <color_fragment>",
         `
@@ -48,6 +54,8 @@ export function finish(material: T.MeshStandardMaterial, tiled: boolean) {
  float cornice=abs(mod(wall.y+.13,3.4)-.13);
  diffuseColor.rgb*=1.-.23*detail*(1.-smoothstep(.06,.21,cornice));
  if(cornice<.052)diffuseColor.rgb=vec3(.83,.73,.58);
+ diffuseColor.rgb*=mix(vec3(1.),texture2D(plaster,wall*.32).rgb*vec3(1.89,2.,2.34),.75);
+ diffuseColor.rgb*=mix(.56,1.,smoothstep(-.35,1.2,wall.y));
  if(abs(wall.y-.87)<.045)diffuseColor.rgb=vec3(.69,.64,.56);
  `,
       );

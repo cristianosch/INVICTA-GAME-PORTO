@@ -194,6 +194,18 @@ export function douro(
       ).rotation.x = Math.atan2(2.55 * Math.cos(theta), 4.96 * Math.sin(theta));
     }
     for (const side of [-1, 1]) {
+      // Fiadas desencontradas em relevo nas faces de granito do portal.
+      for (let row = 0; row < 16; row++) {
+        const count = row % 2 ? 4 : 3;
+        for (let col = 0; col < count; col++) {
+          const w = 3.2 / count;
+          part(
+            [face * 3.018, row * 0.53 + 0.265, side * (5 + w * (col + 0.5))],
+            [0.055, 0.514, w - 0.014],
+            [0xbba990, 0xc3b197, 0xb7a58d, 0xcab99f][(row * 3 + col) % 4],
+          );
+        }
+      }
       for (let j = 0; j < 10; j++)
         part(
           [face * 3.04, 0.28 + j * 0.54, side * 5.2],

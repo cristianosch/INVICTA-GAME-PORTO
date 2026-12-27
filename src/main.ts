@@ -1,10 +1,11 @@
+import { preload } from "./world/Surfaces";
 import { pier, onPier, deck } from "./world/Pier";
 import { ribeira } from "./world/Ribeira";
 import { address, streetYaw, residentialFront, createHome } from "./world/Home";
 import { cityGuide } from "./ui/Guide";
 import { landmarks } from "./world/Landmarks";
 import { cathedral } from "./world/Cathedral";
-import { interiors, entrance } from "./world/Interiors";
+import { interiors, entrance, cafeDoor, cafeMode } from "./world/Interiors";
 import { radio } from "./systems/Radio";
 import { douro } from "./world/Douro";
 import { recovery } from "./physics/Recovery";
@@ -20,6 +21,7 @@ import { promenade } from "./world/Promenade";
 import { terrain } from "./world/Terrain";
 import { createPlayer } from "./physics/Player";
 import "./style.css";
+import { mobile, touchControls } from "./ui/Mobile";
 import * as T from "three";
 import R from "@dimforge/rapier3d-compat";
 import { wrap } from "comlink";
@@ -58,12 +60,12 @@ async function start() {
   bar.value = 15;
   await R.init();
   const physics = new R.World({ x: 0, y: -9.81, z: 0 });
-  const renderer = new T.WebGLRenderer({ antialias: true });
+  const renderer = new T.WebGLRenderer({ antialias: !mobile });
   document.body.append(renderer.domElement);
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(59, 1, 0.08, 1200);
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  renderer.toneMappingExposure = 1.04;
   scene.background = new T.Color("#a7d6ee");
   scene.fog = new T.FogExp2("#ffebd4", 0.0029);
   const sun = new T.DirectionalLight("#ffdfae", 2.45);
@@ -74,7 +76,13 @@ async function start() {
     top: 50,
     bottom: -50,
   });
-  sun.shadow.bias = -0.0003;
+  sun.castShadow = true;
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 190;
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.normalBias = 0.022;
+  sun.shadow.bias = -0.00014;
+  renderer.shadowMap.type = T.PCFShadowMap;
   const ambient = new T.HemisphereLight("#fffaff", "#e9b99a", 1.65);
   scene.add(sun, sun.target, ambient);
   let hour = 16,
@@ -84,6 +92,7 @@ async function start() {
   const beam = new T.SpotLight("#ffe5ac", 0, 26, 0.55, 0.72, 1.35);
   scene.add(beam, beam.target);
   const clock = $("#clock");
+  await preload(scene, renderer, bar);
   const { height, updateTrees, floorCollider, floor } = await terrain(
     base,
     m,
@@ -122,9 +131,14 @@ async function start() {
   sites.bento = [31, 3.59];
   const lamps = promenade(scene, m, height, physics);
   map.onclick = (event) => {
-    if (!map.classList.contains("large")) return;
+    if (!map.classList.contains("large")) {
+      if (mobile) map.classList.add("large");
+      return;
+    }
+
     const x = ((event.offsetX / map.clientWidth) * 380 - 190) / 0.14 - 120;
     const z = ((event.offsetY / map.clientHeight) * 380 - 190) / 0.14 + 300;
+    if (mobile) map.classList.remove("large");
     if (Math.hypot(x - address[0], z - address[1]) < 62) {
       chat.pin(address, "Casa 17");
       return;
@@ -149,24 +163,28 @@ async function start() {
     const v = waterfront.root.localToWorld(new T.Vector3(d, 0, 0));
     return [v.x, v.z];
   };
-  const startPoints = cathedralStart
-    ? [
-        [-87, 322],
-        [-81, 322],
-      ]
-    : bridgeStart
-      ? [onBridge(18), onBridge(32)]
-      : bento
-        ? [
-            [7.97, 26.14],
-            [10.6, 4],
-          ]
-        : centre
+  const approach =
+    new URLSearchParams(location.search).get("inicio") === "acesso";
+  const startPoints = approach
+    ? [onBridge(-33), onBridge(-19)]
+    : cathedralStart
+      ? [
+          [-87, 322],
+          [-81, 322],
+        ]
+      : bridgeStart
+        ? [onBridge(18), onBridge(32)]
+        : bento
           ? [
-              [-363.42, 0.43],
-              [-347.3, -8.11],
+              [7.97, 26.14],
+              [10.6, 4],
             ]
-          : m.spawn;
+          : centre
+            ? [
+                [-363.42, 0.43],
+                [-347.3, -8.11],
+              ]
+            : m.spawn;
   const switchStart = $<HTMLAnchorElement>("#switchStart");
   const stationLink = $<HTMLAnchorElement>("#stationLink");
   stationLink.href = bento ? "?inicio=gaia" : "?inicio=bento";
@@ -279,9 +297,9 @@ async function start() {
     const shade = new T.Mesh(
       new T.PlaneGeometry(width * 2.35, length * 2.2),
       new T.MeshBasicMaterial({
-        color: 0x100c19,
+        color: 0x171314,
         transparent: true,
-        opacity: 0.48,
+        opacity: 0.25,
       }),
     );
     shade.rotation.x = -Math.PI / 2;
@@ -289,18 +307,27 @@ async function start() {
     shade.position.y = -0.566;
     return { model, body, yaw: 0, name, width, length, index };
   }
-  const cars = ["Coupé laranja", "Coupé azul", "Mota", "Tuk-tuk"].map(
-    (name, index) => makeVehicle(name, index),
-  );
+  type Driveable = ReturnType<typeof makeVehicle> & {
+    service?: string;
+    siren?: boolean;
+    occupied?: boolean;
+  };
+  const cars: Driveable[] = [
+    "Coupé laranja",
+    "Coupé azul",
+    "Mota",
+    "Tuk-tuk",
+  ].map((name, index) => makeVehicle(name, index));
   const owned = [
     makeVehicle("O meu coupé", 0, "#258874"),
     makeVehicle("A minha mota", 2),
   ];
+  const workshop = [...cars, ...owned];
   const inside = interiors(
     scene,
     height,
     player.root,
-    cars.slice(0, 2).map((c) => c.model),
+    workshop.map((c) => c.model),
   );
   const housePanel = document.createElement("div");
   housePanel.id = "housePanel";
@@ -409,10 +436,15 @@ async function start() {
   venue.id = "venue";
   venue.hidden = true;
   hud.append(venue);
+  function atCafe() {
+    const p = player.body.translation();
+    return !active && Math.hypot(p.x - cafeDoor[0], p.z - cafeDoor[1]) < 6;
+  }
   function atVenue() {
+    if (atCafe()) return true;
     const p = (active?.body ?? player.body).translation();
     return (
-      (!active || cars.slice(0, 2).includes(active)) &&
+      (!active || workshop.includes(active)) &&
       Math.hypot(p.x - entrance[0], p.z - entrance[1]) <= 16
     );
   }
@@ -445,7 +477,7 @@ async function start() {
     }
   }
   function interact() {
-    if (doorTime > 0) return;
+    if (doorTime > 0 || down > 0) return;
     const target = active ? undefined : nearby();
     const c = active ?? target?.take();
     if (!c) return;
@@ -453,6 +485,8 @@ async function start() {
       cars.push(c);
       if (target?.occupied) {
         notice = "O condutor saiu do veículo";
+        $("#social").textContent = notice;
+        driverNotice = 1.8;
         noticeUntil = performance.now() + 1800;
       }
     }
@@ -471,6 +505,7 @@ async function start() {
       player.body.setEnabled(true);
       player.root.rotation.y = yaw;
       blockedUntil = 0;
+      active.siren = false;
       if ("occupied" in active) active.occupied = false;
       active = undefined;
     } else {
@@ -507,7 +542,7 @@ return mix(mix(hash(v),hash(v+vec2(1,0)),f.x),mix(hash(v+vec2(0,1)),hash(v+1.),f
 void main(){
 vec3 n=normalize(dir);
 float t=pow(clamp(n.y*1.65,0.,1.),.6);
-vec3 c=mix(vec3(1.,.79,.57),vec3(.07,.38,.72),t);
+vec3 c=mix(vec3(.86,.85,.77),vec3(.055,.24,.52),t);
 vec2 uv=2.2*n.xz/max(.06,n.y);
 float cloud=.54*noise(uv)+.26*noise(uv*2.3)+.14*noise(uv*5.)+.06*noise(uv*12.);
 c=mix(c,vec3(1.,.955,.87),smoothstep(.48,.79,cloud)*smoothstep(.02,.23,n.y)*.86);
@@ -562,8 +597,16 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
     guide.open();
   }
   $("#cityGuide").onclick = openGuide;
+  const qualityKey = mobile ? "invicta.mobileQuality" : "invicta.quality";
+  let scale = 1;
   let cell = "",
-    quality = 1;
+    quality = ["0", "1", "2", "3"].includes(
+      localStorage.getItem(qualityKey) ?? "",
+    )
+      ? Number(localStorage.getItem(qualityKey))
+      : mobile
+        ? 1
+        : 2;
   async function stream(x: number, z: number) {
     const a = Math.floor(x / m.size),
       b = Math.floor(z / m.size),
@@ -580,6 +623,14 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
           Math.abs((j + 0.5) * m.size - tour.target[2]) < m.size * 0.88)
       );
     });
+    if (mobile)
+      keys.sort((k, l) => {
+        const distance = (key: string) => {
+          const [i, j] = key.split("_").map(Number);
+          return Math.hypot(a - i, b - j);
+        };
+        return distance(k) - distance(l);
+      });
     for (const [k, v] of loaded)
       if (!keys.includes(k)) {
         v.dispose();
@@ -602,12 +653,12 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(
-      Math.min(devicePixelRatio, [0.75, 1, 1.5, 2][quality]),
+      Math.min(devicePixelRatio, [0.75, 1, 1.5, 2][quality]) * scale,
     );
     renderer.setSize(innerWidth, innerHeight);
     renderer.shadowMap.enabled = quality >= 2;
     scene.fog = new T.FogExp2(
-      "#ffe8ce",
+      "#d7d3c7",
       [0.005, 0.003, 0.0027, 0.002][quality],
     );
   }
@@ -615,10 +666,37 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
   window.onresize = resize;
   let yaw = 0,
     orbit = 0,
-    dist = 7,
+    dist = 6,
     mode = 0,
     started = false;
   const keys = new Set<string>();
+  let person: number | undefined,
+    notice = "",
+    noticeUntil = 0;
+  let hand = 1,
+    down = 0,
+    recoil = 0,
+    nextCrash = 0,
+    nextVoice = 0;
+  const voice = new Audio();
+  function complain(crash: boolean, now: number) {
+    if (now < nextVoice || dialog.open) return;
+    nextVoice = now + 3800;
+    const lines = crash
+      ? ["Ai! Olha o meu carro!", "Ó pá! Vê por onde andas!"]
+      : ["Sai da frente!", "Vamos lá! Estás a empatar o trânsito!"];
+    const i = Math.floor(Math.random() * 2);
+    notice = lines[i];
+    noticeUntil = now + 1900;
+    if (muted || !volume) return;
+    voice.src = "/falas/rua-" + (i + (crash ? 2 : 0)) + ".mp3";
+    voice.volume = volume;
+    void voice.play().catch(() => {
+      /* A legenda permanece disponível. */
+    });
+  }
+  let driverNotice = 0,
+    queuedPunch = false;
   let punchTime = 0,
     stuck = 0;
   let sitting: ReturnType<typeof city.seat>;
@@ -659,6 +737,11 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
     noticeUntil = performance.now() + 1600;
   }
   function reset() {
+    down = 0;
+    driverNotice = 0;
+    noticeUntil = 0;
+    voice.pause();
+    recoil = nextCrash = nextVoice = 0;
     rabelo.reset();
     sitting = undefined;
     stuck = 0;
@@ -677,11 +760,11 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
     cars.forEach((c, i) => {
       const pos = new T.Vector3(
         x -
-          [0, 14, 5, 9][i] * Math.sin(yaw) +
+          (approach ? [0, -7, -13, -18] : [0, 14, 5, 9])[i] * Math.sin(yaw) +
           (i >= 2 ? 2.1 : 0) * Math.cos(yaw),
         0.62,
         z -
-          [0, 14, 5, 9][i] * Math.cos(yaw) -
+          (approach ? [0, -7, -13, -18] : [0, 14, 5, 9])[i] * Math.cos(yaw) -
           (i >= 2 ? 2.1 : 0) * Math.sin(yaw),
       );
       c.yaw = yaw;
@@ -741,6 +824,8 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
     $("h1").textContent = "PAUSA";
   }
   play.onclick = () => {
+    if (mobile && innerWidth > innerHeight && !document.fullscreenElement)
+      void document.documentElement.requestFullscreen?.().catch(() => {});
     if (!audio && window.AudioContext) audio = sound();
     void audio?.resume();
     started = true;
@@ -748,7 +833,10 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
   };
   $("#help").onclick = () => {
     article.innerHTML =
-      "<h2>Controlos</h2>T · Sentar na esplanada ou levantar<br>E · Conversar a pé ou com o carro parado<br>H · Buzinar · X · Remover destino<br>WASD / setas · Caminhar<br>Shift · Correr · Espaço · Saltar<br>F · Entrar ou retirar o condutor · Parar para sair<br>Clique esquerdo ou direito · Soco a pé<br>W S / ↑ ↓ · Acelerar e travar / recuar<br>A D / ← → · Virar<br>Espaço · Travão de mão<br>P · Vista da Sé / voltar<br>B · Vista da ponte / voltar<br>C · Mudar câmara<br>Arrastar / roda · Rodar / aproximar<br>U · Desatolar nas proximidades<br>R · Repor na partida<br>I · Guia da cidade<br>M · Mapa · Clicar para traçar rota<br>N · Alternar dia e noite<br>G · Loja a pé ou oficina de coupés em Gaia<br>K · GPS para casa · G · Entrar ou guardar veículo próprio<br>J · Traçar rota para a loja e oficina<br>Q · Rádio do veículo · Setas e Enter para escolher<br>V · Ligar ou desligar som<br>F3 · Diagnóstico<br>Esc · Pausa";
+      "<h2>Controlos</h2>T · Sentar na esplanada ou levantar<br>E · Conversar a pé ou com o carro parado<br>H · Buzinar · L · Sirene e pirilampos (GNR e ambulância) · X · Remover destino<br>WASD / setas · Caminhar<br>Shift · Correr · Espaço · Saltar<br>F · Entrar ou retirar o condutor · Parar para sair<br>Clique esquerdo ou direito · Soco a pé<br>W S / ↑ ↓ · Acelerar e travar / recuar<br>A D / ← → · Virar<br>Espaço · Travão de mão<br>P · Vista da Sé / voltar<br>B · Vista da ponte / voltar<br>C · Mudar câmara<br>Arrastar / roda · Rodar / aproximar<br>U · Desatolar nas proximidades<br>R · Repor na partida<br>I · Guia da cidade<br>M · Mapa · Clicar para traçar rota<br>N · Alternar dia e noite<br>G · Loja a pé ou oficina de coupés em Gaia<br>K · GPS para casa · G · Entrar ou guardar veículo próprio<br>J · Traçar rota para a loja e oficina<br>Q · Rádio do veículo · Setas e Enter para escolher<br>V · Ligar ou desligar som<br>F3 · Diagnóstico<br>Esc · Pausa";
+    if (mobile)
+      article.innerHTML =
+        "<h2>Controlos táteis</h2>Arrasta o círculo esquerdo para andar e leva-o ao limite para correr. Arrasta o cenário para rodar a câmara e aproxima dois dedos para afastar a vista.<p>Toca no minimapa e escolhe o destino. Para conduzir, usa o círculo para virar e mantém Gás ou Travão para acelerar ou recuar. Mão ativa o travão de mão.</p><p>Aceder abre os estabelecimentos. Usa o botão Usar em casa e as setas nas lojas.</p>";
     dialog.showModal();
   };
   $("#options").onclick = () => {
@@ -764,14 +852,13 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
     s.selectedIndex = quality;
     s.onchange = () => {
       quality = s.selectedIndex;
+      localStorage.setItem(qualityKey, String(quality));
       resize();
     };
     dialog.showModal();
   };
   $("#close").onclick = () => dialog.close();
-  let person: number | undefined,
-    notice = "",
-    noticeUntil = 0;
+
   const fm = radio();
   let panorama = false;
   function unstick() {
@@ -895,7 +982,9 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
         panorama = false;
         map.classList.remove("large");
         hud.hidden = true;
-        inside.enter(active ? active.index + 1 : 0);
+        inside.enter(
+          active ? workshop.indexOf(active) + 1 : atCafe() ? cafeMode : 0,
+        );
         fm.sync(false, 0);
         audio?.update(0, false, 0, 0);
       }
@@ -908,6 +997,12 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
       city.wave(person);
       chat.open(person, !!active, hour, muted ? 0 : volume);
     }
+    if (
+      e.code === "KeyL" &&
+      active?.service &&
+      !map.classList.contains("large")
+    )
+      active.siren = !active.siren;
     if (e.code === "KeyH" && active) {
       audio?.horn();
       const count = city.honk();
@@ -933,10 +1028,12 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
   renderer.domElement.oncontextmenu = (e) => e.preventDefault();
   let dragStart: [number, number] | undefined;
   renderer.domElement.onpointerdown = (e) => {
+    if (mobile && e.pointerType !== "mouse") return;
     if (e.button === 0) dragStart = [e.clientX, e.clientY];
     if (e.button === 2) startPunch();
   };
   renderer.domElement.onpointerup = (e) => {
+    if (mobile && e.pointerType !== "mouse") return;
     if (
       e.button === 0 &&
       dragStart &&
@@ -957,10 +1054,16 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
       fm.wheel.open ||
       map.classList.contains("large") ||
       sitting ||
-      punchTime > 0 ||
       !player.grounded()
     )
       return;
+    if (down > 0) return;
+    if (punchTime > 0) {
+      queuedPunch = true;
+      return;
+    }
+    queuedPunch = false;
+    hand = -hand;
     punchTime = 0.5;
   }
   window.onmousemove = (e) => {
@@ -977,6 +1080,30 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
     dist = T.MathUtils.clamp(dist + e.deltaY * 0.01, 4, 15);
   };
   const pressed = (a: string, b: string) => Number(keys.has(a) || keys.has(b));
+  const touch = mobile
+    ? touchControls(renderer.domElement, startPunch, (angle, zoom) => {
+        orbit += angle;
+        dist = T.MathUtils.clamp(dist + zoom, 4, 15);
+      })
+    : undefined;
+  if (mobile) {
+    $("#cityGuide").textContent = "Guia";
+    const cancel = fm.wheel.querySelector("span")!;
+    cancel.textContent = "Fechar";
+    cancel.onclick = () => fm.wheel.close();
+    document.addEventListener("visibilitychange", () => {
+      if (
+        document.hidden &&
+        started &&
+        menu.hidden &&
+        housePanel.hidden &&
+        !inside.open &&
+        !dialog.open &&
+        !fm.wheel.open
+      )
+        pause(true);
+    });
+  }
   let boomLength = 4;
   let last = performance.now(),
     acc = 0,
@@ -985,6 +1112,45 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
   function frame(now: number) {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
+    touch?.({
+      mode:
+        !menu.hidden || dialog.open || fm.wheel.open
+          ? "off"
+          : !housePanel.hidden
+            ? "home"
+            : inside.open
+              ? "shop"
+              : map.classList.contains("large")
+                ? "map"
+                : active
+                  ? "car"
+                  : rabelo.aboard
+                    ? "boat"
+                    : "foot",
+      talk: person !== undefined,
+      venue:
+        !venue.hidden && venue.textContent?.startsWith("G ·")
+          ? nearHome()
+            ? active
+              ? "Guardar"
+              : "Casa"
+            : active
+              ? "Oficina"
+              : atCafe()
+                ? "Café"
+                : "Loja"
+          : "",
+      enter: hint.textContent?.includes("Embarcar")
+        ? "Barco"
+        : hint.textContent?.startsWith("F ·")
+          ? "Entrar"
+          : "",
+      houseAction: housePanel.dataset.action ?? "",
+      service: !!active?.service,
+      siren: !!active?.siren,
+      seat: !!sitting || (!active && !!city.seat(player.body.translation())),
+      seated: !!sitting,
+    });
     if (!housePanel.hidden) {
       house.draw(renderer, dt, keys);
       requestAnimationFrame(frame);
@@ -999,6 +1165,7 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
     if (menu.hidden && !dialog.open && !fm.wheel.open) {
       acc += dt;
       while (acc >= 1 / 60) {
+        driverNotice = Math.max(0, driverNotice - 1 / 60);
         if (doorTime > 0 && door) {
           doorTime = Math.max(0, doorTime - 1 / 60);
           door.rotation.y = side * Math.sin((doorTime * Math.PI) / 0.65);
@@ -1012,19 +1179,23 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
         if (rabelo.aboard) {
           yaw = rabelo.heading;
         } else if (!active) {
+          down = Math.max(0, down - 1 / 60);
           if (punchTime > 0) {
             punchTime = Math.max(0, punchTime - 1 / 60);
+            if (!punchTime && queuedPunch) startPunch();
             if (punchTime <= 0.34 && punchTime + 1 / 60 > 0.34) {
-              notice = city.punch(
+              const landed = city.punch(
                 player.body.translation(),
                 player.root.rotation.y,
-              )
+              );
+              if (landed) audio?.thump(0.85);
+              notice = landed
                 ? "Soco · Acertaste"
                 : "Soco no ar · Aproxima-te e vira-te para a pessoa";
               noticeUntil = now + 800;
             }
           }
-          if (!sitting)
+          if (!sitting && !down)
             player.step(
               pressed("KeyW", "ArrowUp") - pressed("KeyS", "ArrowDown"),
               pressed("KeyA", "ArrowLeft") - pressed("KeyD", "ArrowRight"),
@@ -1044,13 +1215,37 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
             (angle) => rescue.canTurn(active!, angle),
           );
         hour = (hour + 1 / 1800) % 24;
-        city.step(1 / 60, [
-          ...cars.map((c) => c.body.translation()),
-          ...(active ? [] : [player.body.translation()]),
-        ]);
+        city.step(
+          1 / 60,
+          [
+            ...cars.map((c) => c.body.translation()),
+            ...(active ? [] : [player.body.translation()]),
+          ],
+          active?.body ?? (rabelo.aboard ? undefined : player.body),
+        );
+        if (city.complaint) complain(false, now);
         const before = active?.body.linvel();
         if (active && before) city.damage(active.body, before);
+        const incoming = active?.body.linvel();
         physics.step();
+        if (active && incoming && now > nextCrash) {
+          const impact = city.crash(active.body, incoming);
+          if (impact) {
+            recoil = impact.strength;
+            nextCrash = now + 340;
+            audio?.thump(impact.strength, true);
+            if (impact.vehicle) complain(true, now);
+            if (active.index === 2 && impact.fall) {
+              active.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+              interact();
+              if (!active) {
+                down = 1.75;
+                notice = "Queda da mota";
+                noticeUntil = now + 1500;
+              }
+            }
+          }
+        }
         if (active && city.contact(active)) {
           notice = "Impacto · Trave";
           noticeUntil = now + 1800;
@@ -1094,6 +1289,16 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
       c.model.rotation.order = "YXZ";
       c.model.rotation.x = -slope(dx, dz);
       c.model.rotation.z = slope(dz, -dx);
+      if (active === c) {
+        const pulse = Math.max(0, nextCrash - now) / 340;
+        c.model.rotation.x +=
+          0.105 * recoil * pulse * Math.sin((1 - pulse) * Math.PI * 2);
+        if (c.index === 2)
+          c.model.rotation.z +=
+            0.24 *
+            (Number(keys.has("KeyA")) - Number(keys.has("KeyD"))) *
+            Math.min(1, speed / 9);
+      }
       c.model.position.set(x, height(x, z) + 0.635, z);
       c.model.rotation.y = c.yaw;
       const driver = c.model.getObjectByName("driver");
@@ -1116,9 +1321,9 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
         : sitting
           ? player.sit(sitting.pos, sitting.yaw)
           : player.animate(menu.hidden ? dt : 0);
-    if (!active && punchTime > 0)
-      player.root.getObjectByName("arm1")!.rotation.x =
-        1.65 * Math.sin(Math.PI * (0.5 - punchTime) * 2);
+    if (!active && !flight) player.combat(punchTime, hand, down);
+    voice.muted = muted || !menu.hidden || dialog.open;
+    voice.volume = volume;
     if (menu.hidden && !dialog.open && !fm.wheel.open) {
       const effort =
         pressed("KeyW", "ArrowUp") !== pressed("KeyS", "ArrowDown");
@@ -1130,10 +1335,12 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
     venue.hidden = !atVenue() || map.classList.contains("large");
     venue.textContent =
       speed > 0.6
-        ? "Pare para entrar em Gaia"
+        ? "Pare para entrar"
         : active
-          ? "G · Oficina 05 · Pintar coupé"
-          : "G · Fio do Douro · Loja de roupa";
+          ? "G · Oficina 05 · Pintar veículo"
+          : atCafe()
+            ? "G · Café da Ribeira"
+            : "G · Fio do Douro · Loja de roupa";
     if (nearHome() && !map.classList.contains("large")) {
       venue.hidden = false;
       venue.textContent = active
@@ -1159,6 +1366,10 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
                   ? "F · Retirar condutor · "
                   : "F · Entrar · ") + targetCar.name
               : "Shift · Correr   /   Espaço · Saltar";
+    if (active?.service)
+      hint.textContent += active.siren
+        ? " · L · Desligar sirene"
+        : " · L · Ligar sirene";
     if (sitting) {
       hint.textContent = "T · Levantar";
       venue.hidden = true;
@@ -1181,14 +1392,15 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
     sky.material.uniforms.day.value = day;
     lamps?.(1 - day);
     lighting(x, z, 1 - day);
-    sun.intensity = 2.45 * day;
-    ambient.intensity = 0.83 + 0.82 * day;
-    ambient.color.setRGB(0.56 + 0.44 * day, 0.68 + 0.28 * day, 1);
-    scene.fog!.color.set("#132342").lerp(new T.Color("#ffe8ce"), day);
+    sun.intensity = 2.98 * day;
+    scene.environmentIntensity = 0.025 + 0.31 * day;
+    ambient.intensity = 0.59 + 0.48 * day;
+    ambient.color.setRGB(0.49 + 0.2 * day, 0.61 + 0.22 * day, 1);
+    scene.fog!.color.set("#132342").lerp(new T.Color("#d7d3c7"), day);
     sun.position.set(
       x + 60 * Math.cos(((hour - 6) * Math.PI) / 12),
-      height(x, z) + 20 + 60 * day,
-      z - 35,
+      height(x, z) + 14 + 29 * day,
+      z - 56,
     );
     sun.target.position.set(x, height(x, z), z);
     sky.material.uniforms.solar.value
@@ -1196,6 +1408,20 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
       .sub(sun.target.position)
       .normalize();
     const trafficState = city.draw(body.translation(), day < 0.5, !active);
+    if (
+      trafficState.countered &&
+      !active &&
+      !sitting &&
+      !rabelo.aboard &&
+      !down
+    ) {
+      punchTime = 0;
+      queuedPunch = false;
+      down = 1.75;
+      audio?.thump(0.84);
+      notice = "Contra-ataque · Recua depois do golpe";
+      noticeUntil = now + 1700;
+    }
     const nearestPerson = trafficState.closest;
     person =
       nearestPerson &&
@@ -1204,16 +1430,27 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
         ? nearestPerson.id
         : undefined;
     $("#social").textContent =
-      now < noticeUntil
+      (driverNotice > 0 && notice === "O condutor saiu do veículo") ||
+      now < noticeUntil ||
+      (notice.startsWith("Soco") && punchTime > 0 && punchTime <= 0.34)
         ? notice
-        : person !== undefined
-          ? "E · Conversar"
-          : active
-            ? "H · Buzinar"
-            : "";
+        : mobile
+          ? now < blockedUntil
+            ? "Saída bloqueada · Toca em Repor"
+            : active && speed > 0.6
+              ? "Trava para sair"
+              : ""
+          : person !== undefined
+            ? "E · Conversar"
+            : active
+              ? "H · Buzinar"
+              : "";
     const nav = navigate([x, z], chat.target());
     $("#street").textContent = rabelo.aboard ? "Rio Douro" : nav.street;
-    $("#destination").textContent = chat.label(nav.route);
+    const destination = chat.label(nav.route);
+    $("#destination").textContent = mobile
+      ? destination.replace(" · X para remover", "")
+      : destination;
     map.dataset.route = String(nav.route?.points.length || 0);
     clock.dataset.people = String(trafficState.people);
     clock.textContent =
@@ -1226,6 +1463,7 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
       Math.min(1, trafficState.visible / 10),
       rabelo.aboard,
       rabelo.takeImpact(),
+      trafficState.siren,
     );
     clock.dataset.signal = trafficState.phase;
     clock.dataset.vehicles = String(trafficState.visible);
@@ -1278,7 +1516,9 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
             ? 10
             : mode === 1
               ? 1
-              : 2.55,
+              : active
+                ? 1.1
+                : 1.03,
         Math.cos(yaw + orbit) * d,
       ).add(target);
       // Probe the full requested arm every frame. A clipped position must
@@ -1332,6 +1572,18 @@ gl_FragColor=vec4(mix(night,c+vec3(1.,.65,.34)*(pow(sun,60.)*.55+smoothstep(.999
     }
     frames++;
     if (now - time > 1000) {
+      if (mobile && menu.hidden && !document.hidden && now - time < 1800) {
+        const fps = (1000 * frames) / (now - time);
+        const next = T.MathUtils.clamp(
+          scale + (fps < 24 ? -0.1 : fps > 43 ? 0.05 : 0),
+          0.7,
+          1,
+        );
+        if (next !== scale) {
+          scale = next;
+          resize();
+        }
+      }
       debug.textContent =
         Math.round((1000 * frames) / (now - time)) +
         " FPS · " +
@@ -1358,3 +1610,7 @@ start().catch((e) => {
   $("#location").textContent =
     "Falha ao carregar o mapa ou WebGL 2. " + e.message;
 });
+
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  void navigator.serviceWorker.register("/sw.js").catch(console.warn);
+}

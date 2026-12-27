@@ -1,0 +1,32 @@
+<!doctype html><html lang="pt-PT"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>INVICTA · Avenida de Diogo Leite</title>
+<style>
+body{background:#101820;color:#f6edda;font:16px system-ui;margin:4vw auto;width:min(92vw,1280px)}
+header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1em}
+h1{font-size:clamp(22px,3vw,38px);margin:0}small{color:#fcad60;letter-spacing:.18em}
+a,button{color:inherit;background:none;border:1px solid #687077;border-radius:20px;padding:8px 16px;font:inherit;cursor:pointer;text-decoration:none}
+button[aria-pressed=true]{background:#ffd293;color:#111}
+main{position:relative;margin:20px 0 8px;--x:50%;overflow:hidden;border-radius:12px}
+img{width:100%;display:block}
+#before{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+main:after{content:"";position:absolute;inset:0 auto 0 var(--x);width:2px;background:#ffe4b9;pointer-events:none}
+input{width:100%;margin:0;accent-color:#ffc275;cursor:ew-resize}
+footer{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+</style>
+<header><div><small>INVICTA &nbsp; / &nbsp; VILA NOVA DE GAIA</small><h1>Avenida de Diogo Leite</h1></div>
+<nav><button aria-pressed="true">A pé</button> <button aria-pressed="false">Coupé</button> <a href="avenida-noite.png">Noite</a></nav></header>
+<main><img id="after" alt="Versão atual" src="rua.png"><img id="before" alt="Versão anterior" src="antes-pe.png"></main>
+<input type="range" min="0" max="100" aria-label="Percentagem da imagem anterior" value="50">
+<footer><b>Antes</b><span>Desliza para comparar</span><b>Depois</b></footer>
+<script>
+const slider=document.querySelector('input'),frame=document.querySelector('main'),buttons=document.querySelectorAll('button')
+slider.oninput=()=>frame.style.setProperty('--x',slider.value+'%')
+frame.onpointerdown=e=>{frame.setPointerCapture(e.pointerId);move(e)}
+frame.onpointermove=e=>{if(frame.hasPointerCapture(e.pointerId))move(e)}
+function move(e){slider.value=100*(e.clientX-frame.getBoundingClientRect().left)/frame.clientWidth;slider.oninput()}
+buttons.forEach((b,i)=>b.onclick=()=>{
+buttons.forEach(t=>t.setAttribute('aria-pressed',String(t===b)))
+document.querySelector('#before').src=i?'antes-carro.png':'antes-pe.png'
+document.querySelector('#after').src=i?'coupe.png':'rua.png'
+})
+</script></html>

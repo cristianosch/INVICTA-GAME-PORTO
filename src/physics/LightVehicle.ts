@@ -119,6 +119,15 @@ export function lightVehicle(tuk: boolean) {
       for (let i = 0; i < rgb.length; i += 3)
         part.material.color.toArray(rgb, i);
       g.setAttribute("color", new T.BufferAttribute(rgb, 3));
+      g.setAttribute(
+        "paint",
+        new T.BufferAttribute(
+          new Uint8Array(rgb.length / 3).fill(
+            Number(part.material.color.equals(new T.Color(paint))),
+          ),
+          1,
+        ),
+      );
       part.material.dispose();
       return g;
     });

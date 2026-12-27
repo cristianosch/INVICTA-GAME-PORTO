@@ -28,3 +28,19 @@ data/
 __pycache__/
 test-results/
 .env
+
+# Configuração local, credenciais e ferramentas
+.env.*
+!.env.example
+.vercel/
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+.github/modernize/.runtime/
+playwright-report/
+blob-report/
+coverage/
+*.onnx
+*.onnx.json

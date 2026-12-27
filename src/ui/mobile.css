@@ -1,0 +1,297 @@
+.mobile {
+  --lx: max(12px, env(safe-area-inset-left));
+  --rx: max(12px, env(safe-area-inset-right));
+  --top: max(10px, env(safe-area-inset-top));
+  --bot: max(14px, env(safe-area-inset-bottom));
+  --unit: clamp(44px, 13vmin, 60px);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+.mobile [hidden] {
+  display: none !important;
+}
+.mobile > canvas,
+.mobile aside,
+#touchPad {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.mobile main {
+  padding: var(--top) 5vw var(--bot);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.mobile main section,
+.mobile main footer {
+  position: static;
+  transform: none;
+  margin: auto 0;
+}
+.mobile main footer {
+  margin: 0;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 10px;
+}
+.mobile main h1 {
+  font-size: clamp(46px, 14vmin, 86px);
+  margin-top: 5px;
+}
+.mobile main p {
+  margin: 6px 0 12px;
+}
+.mobile main section div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 15px;
+}
+.mobile main section div :is(a, button):not([hidden]) {
+  font-size: 14px;
+  margin: 0 !important;
+  padding: 10px 0;
+  display: inline-block;
+}
+.mobile main a {
+  font-size: 12px;
+}
+.mobile main small {
+  font-size: 10px;
+}
+.mobile main header {
+  font-size: 12px;
+}
+.mobile main #play {
+  padding: 12px 20px;
+}
+.mobile dialog:not(#tuner) {
+  max-height: 88dvh;
+  max-width: 92vw;
+  overflow: auto;
+}
+.mobile dialog button {
+  min-height: 44px;
+}
+.mobile #tuner span {
+  cursor: pointer;
+  line-height: 2.2;
+}
+#touchPad {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  color: #fff4db;
+}
+#touchPad button,
+#stick {
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  box-shadow: 0 3px 14px #08172740;
+  border: 1px solid #fff4dc70;
+  background: #102634c9;
+}
+#touchPad button {
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 9px;
+  border-radius: 14px;
+  color: inherit;
+  font: 700 12px system-ui;
+}
+#touchPad button:active,
+#touchPad [aria-pressed="true"] {
+  background: #e95f2b;
+  color: white;
+}
+#touchPad .tools,
+#touchPad .actions {
+  position: absolute;
+  display: flex;
+  gap: 6px;
+  right: var(--rx);
+}
+#touchPad .tools {
+  top: var(--top);
+}
+#touchPad .actions {
+  bottom: var(--bot);
+  display: grid;
+  grid-template-columns: repeat(3, var(--unit));
+  align-items: end;
+  direction: rtl;
+}
+#touchPad .actions button {
+  height: var(--unit);
+  font-size: clamp(10px, 2.4vmin, 13px);
+  padding: 0 1px;
+  border-radius: 50%;
+  direction: ltr;
+}
+#touchPad
+  .actions
+  :is([data-code="KeyW"], [data-code="Punch"], [data-code="Enter"]) {
+  background: #e65a28eb;
+  border-color: #ffc392;
+}
+#touchPad .actions [data-code="KeyW"],
+#touchPad .actions [data-code="KeyS"] {
+  grid-row: 3;
+  border-radius: 14px;
+}
+#touchPad .actions [data-code="KeyW"] {
+  grid-column: 1;
+}
+#touchPad .actions [data-code="KeyS"] {
+  grid-column: 2;
+}
+#touchPad:is([data-mode="car"], [data-mode="boat"])
+  .actions
+  [data-code="Space"] {
+  grid-row: 3;
+  grid-column: 3;
+}
+#touchPad .actions [data-code^="Arrow"] {
+  font-size: 25px;
+}
+#stick {
+  width: calc(var(--unit) * 2.35);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  position: absolute;
+  bottom: calc(var(--bot) + 6px);
+  left: calc(var(--lx) + 10px);
+  background: #11263577;
+}
+#stick i {
+  display: block;
+  width: 40%;
+  height: 40%;
+  margin: 30%;
+  border-radius: 50%;
+  background: #ffefd6c9;
+  border: 2px solid #fff7e2;
+}
+.mobile aside canvas:not(.large) {
+  pointer-events: auto;
+  top: var(--top);
+  bottom: auto;
+  left: var(--lx);
+  width: clamp(78px, 24vmin, 125px);
+  border-radius: 13px;
+}
+.mobile aside canvas.large {
+  width: min(94vw, calc(100dvh - 98px));
+  bottom: var(--bot);
+  transform: translateX(-50%);
+}
+.mobile aside:has(.large) {
+  background: #081924cc;
+}
+.mobile aside:has(.large) > :not(canvas, #destination) {
+  display: none;
+}
+.mobile aside:has(.large) #destination {
+  top: calc(var(--top) + 46px);
+  font-size: 11px;
+  padding: 4px;
+}
+.mobile #hint,
+.mobile #venue,
+.mobile #radio,
+.mobile #clock {
+  display: none;
+}
+.mobile #cityGuide {
+  right: auto;
+  left: var(--lx);
+  top: calc(var(--top) + clamp(78px, 24vmin, 125px) + 5px);
+  bottom: auto;
+  padding: 7px;
+  font-size: 11px;
+}
+.mobile :is(#status, #street, #destination, #social) {
+  font: 600 11px system-ui;
+  max-width: 42vw;
+  padding: 4px 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mobile #street,
+.mobile #destination {
+  top: var(--top);
+  bottom: auto;
+  left: calc(var(--lx) + clamp(78px, 24vmin, 125px) + 6px);
+  max-width: 28vw;
+}
+.mobile #destination {
+  top: calc(var(--top) + 26px);
+  max-width: 44vw;
+}
+.mobile #status {
+  right: var(--rx);
+  top: calc(var(--top) + 48px);
+}
+.mobile #social {
+  bottom: var(--bot);
+  right: 50%;
+  transform: translateX(50%);
+  max-width: 32vw;
+}
+.mobile aside strong {
+  right: var(--rx);
+  bottom: auto;
+  top: calc(var(--top) + 75px);
+  padding: 4px 8px;
+  font-size: 11px;
+}
+.mobile aside output {
+  font-size: 20px;
+}
+.mobile :is(#housePanel, #interior) {
+  top: var(--top);
+  bottom: auto;
+  font-size: 12px;
+  padding: 6px;
+  max-width: 86vw;
+  pointer-events: none;
+}
+@media (orientation: portrait) {
+  .mobile #street {
+    top: calc(var(--top) + 76px);
+    max-width: 58vw;
+  }
+  .mobile #destination {
+    top: calc(var(--top) + 104px);
+    max-width: 58vw;
+  }
+  .mobile #social {
+    bottom: calc(var(--bot) + 200px);
+    max-width: 88vw;
+  }
+  .mobile aside strong {
+    top: calc(var(--top) + 137px);
+  }
+  .mobile main header:after {
+    content: "Roda o telemóvel para uma vista mais ampla";
+    font: 12px system-ui;
+    color: #ffcc90;
+  }
+}
+@media (max-height: 360px) {
+  .mobile #cityGuide {
+    display: none;
+  }
+  .mobile main {
+    gap: 4px;
+  }
+  .mobile main header {
+    display: none;
+  }
+}

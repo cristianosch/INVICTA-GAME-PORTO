@@ -223,9 +223,8 @@ aside {
   font-weight: bold;
 }
 #social {
-  bottom: 19%;
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: 25%;
+  right: 3vw;
   color: #ffd698;
 }
 #destination {
@@ -503,4 +502,24 @@ body:has(.guide[open]) aside {
 .guide select:focus-visible {
   outline: 2px solid #ffca81;
   outline-offset: 2px;
+}
+
+#install[hidden] {
+  display: none;
+}
+#installHelp {
+  width: min(440px, 94vw);
+  min-width: 0;
+  max-height: 88dvh;
+  line-height: 1.5;
+}
+#installHelp h2 {
+  margin: 0;
+  color: #ffba83;
+}
+#installHelp button {
+  background: #ff632d;
+  color: #10202b;
+  padding: 12px 24px;
+  border-radius: 6px;
 }

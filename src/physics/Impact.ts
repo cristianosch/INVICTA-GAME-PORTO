@@ -4,20 +4,43 @@ type Position = { x: number; z: number };
 export class Impacts {
   private hits = new Map<
     number,
-    { start: number; origin: T.Vector3; dx: number; dz: number; hard: boolean }
+    {
+      start: number;
+      origin: T.Vector3;
+      dx: number;
+      dz: number;
+      punch?: boolean;
+      answered?: boolean;
+      hard: boolean;
+    }
   >();
   private people: { id: number; p: T.Vector3 }[] = [];
+  clear() {
+    this.hits.clear();
+    this.people = [];
+  }
   observe(people: { id: number; p: T.Vector3 }[]) {
     this.people = people;
   }
-  strike(start: number, id: number, p: T.Vector3, x: number, z: number) {
-    const scale = 0.85 / Math.max(0.01, Math.hypot(x, z));
+  strike(
+    start: number,
+    id: number,
+    p: T.Vector3,
+    x: number,
+    z: number,
+    hard = false,
+    punch = false,
+  ) {
+    const scale =
+      (punch ? (hard ? 1.12 : 0.38) : hard ? 2.3 : 0.85) /
+      Math.max(0.01, Math.hypot(x, z));
     this.hits.set(id, {
       start,
       origin: p.clone(),
+      punch,
       dx: x * scale,
       dz: z * scale,
-      hard: false,
+      hard,
     });
   }
   check(
@@ -69,7 +92,14 @@ export class Impacts {
       hit.hard ? 3.5 : 0.55,
       hit.hard ? 5 : 1.6,
     );
-    const push = 1 - (1 - fall) ** 2;
+    const answer = hit.punch && !hit.hard;
+    const counter = answer
+      ? T.MathUtils.smoothstep(t, 0.63, 0.94) *
+        (1 - T.MathUtils.smoothstep(t, 0.98, 1.22))
+      : 0;
+    const contact = !!answer && !hit.answered && t >= 0.93 && t < 1.1;
+    if (contact) hit.answered = true;
+    const push = 1 - (1 - fall) ** 2 - counter * 2.35;
     p.lerp(
       new T.Vector3(
         hit.origin.x + hit.dx * push,
@@ -79,6 +109,10 @@ export class Impacts {
       1 - restore,
     );
     return {
+      punch: hit.punch,
+      counter,
+      contact,
+      blood: hit.punch && t < 0.31 ? t / 0.31 : 0,
       angle:
         (hit.hard ? 1.52 : 0.34) *
         fall *
@@ -88,7 +122,9 @@ export class Impacts {
             hit.hard ? 2.45 : 0.35,
             hit.hard ? 3.5 : 0.8,
           )),
-      yaw: Math.atan2(-hit.dx, -hit.dz),
+      yaw: hit.punch
+        ? Math.atan2(hit.dx, hit.dz)
+        : Math.atan2(-hit.dx, -hit.dz),
     };
   }
 }

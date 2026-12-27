@@ -1,3 +1,4 @@
+import { bridgeAccess } from "../physics/RoadImpact";
 import * as T from "three";
 import R from "@dimforge/rapier3d-compat";
 import type { Ground } from "./Terrain";
@@ -73,16 +74,31 @@ export function ribeira(
       }
       const shore = at(quay ? 7.2 : 8.7),
         rail = frame(shore, angle);
+      if (bridgeAccess(map.bridge, shore.x, shore.z)) continue;
       if (quay && Math.abs(shore.x - 48) < 4.7) continue;
+      function support(
+        x: number,
+        top: number,
+        w: number,
+        depth: number,
+        color: number,
+      ) {
+        const bottom =
+          Math.min(
+            0,
+            height(shore.x + x * dir.x, shore.z + x * dir.z) - shore.y,
+          ) - 0.09;
+        rail(x, (bottom + top) / 2, 0, w, top - bottom, depth, color);
+      }
       if (quay) {
         for (const y of [0.27, 0.63, 1.04])
           rail(0, y, 0, step + 0.06, 0.055, 0.055, iron);
         for (const x of [-0.4, -0.2, 0, 0.2, 0.4])
-          rail(step * x, 0.52, 0, 0.045, 1.04, 0.045, iron);
+          support(step * x, 1.04, 0.045, 0.045, iron);
       } else {
         rail(0, 0.63, 0, step + 0.08, 0.22, 0.48, granite);
         for (let j = 0; j < 4; j++)
-          rail(step * (j / 4 - 0.375), 0.21, 0, 0.37, 0.74, 0.39, granite);
+          support(step * (j / 4 - 0.375), 0.58, 0.37, 0.39, granite);
       }
       furniture(
         physics,
@@ -113,8 +129,13 @@ export function ribeira(
           bench = frame(q, angle);
         for (let k = -2; k <= 2; k++)
           bench(0, 0.47, k * 0.104, 2.55, 0.09, 0.09, 0x563a2c);
-        for (const side of [-1, 1])
-          bench(side * 0.92, 0.2, 0, 0.14, 0.49, 0.5, iron);
+        for (const side of [-1, 1]) {
+          const x = side * 0.92,
+            bottom =
+              Math.min(0, height(q.x + x * dir.x, q.z + x * dir.z) - q.y) -
+              0.08;
+          bench(x, (0.445 + bottom) / 2, 0, 0.14, 0.445 - bottom, 0.5, iron);
+        }
         furniture(physics, q, q.y, angle, 0, 0, 2.55, 0.51, 0.56);
       }
       if (!quay) {

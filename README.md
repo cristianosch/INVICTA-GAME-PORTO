@@ -1,12 +1,21 @@
 # INVICTA — Porto Open World
-Protótipo WebGL 2 para teclado e rato. Começa a pé na Avenida de Diogo Leite, em Gaia, junto ao primeiro de dois carros.
+
+Explora o Porto e Vila Nova de Gaia num jogo de mundo aberto para o navegador. Percorre as ruas a pé, conduz veículos ou navega pelo Douro. O projeto usa TypeScript, Three.js e WebGL 2, com controlos de teclado, rato e toque.
+
+[Contribuir](CONTRIBUTING.md) · [Instalar como PWA](docs/fase5-5-mobile.md) · [Publicar na Vercel](docs/DEPLOY.md) · [Segurança](SECURITY.md)
+
+## Participar
+
+O INVICTA está em desenvolvimento. São bem-vindos testes em dispositivos reais, melhorias de desempenho, correções de colisões e novas representações de locais do Porto. Consulta as [issues](https://github.com/cristianosch/INVICTA-GAME-PORTO/issues) ou propõe uma melhoria.
+
+O código original segue a [licença MIT](LICENSE). Os mapas, fotografias, áudio e outros recursos têm [créditos e condições próprias](docs/LICENSES.md). A rádio em direto contacta serviços externos quando ativa.
 
 ![Menu](docs/menu.png)
 
 ## Jogar
 Com Node 22.17 e npm 11, executar `npm ci` numa cópia nova, depois `npm run dev`. Abrir o endereço local do Vite e clicar em Jogar. O mapa compilado está em public/maps/porto. Não é necessário Python para jogar.
 
-Usar WASD ou setas para andar ou conduzir, Shift para correr, Espaço para saltar ou travar, F junto à porta para entrar ou com o carro parado para sair, R para repor a personagem e ambos os carros, C para alternar vista, arrastar para rodar, roda para zoom, M para ampliar o mapa, F3 para diagnóstico e Esc para pausa.
+Usar WASD ou setas para andar ou conduzir, Shift para correr, Espaço para saltar ou travar, F junto à porta para entrar ou com o carro parado para sair, R para repor a personagem e os veículos, C para alternar vista, arrastar para rodar, roda para zoom, M para ampliar o mapa, F3 para diagnóstico e Esc para pausa.
 
 ## Reconstrução no Ubuntu
 ```sh

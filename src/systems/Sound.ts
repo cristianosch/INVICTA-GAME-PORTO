@@ -31,7 +31,41 @@ export function sound() {
   wash.gain.value = 0;
   source.connect(spray).connect(wash).connect(mix);
   source.start();
+  const emergency = ctx.createOscillator(),
+    siren = ctx.createGain(),
+    sweep = ctx.createOscillator(),
+    depth = ctx.createGain();
+  emergency.frequency.value = 780;
+  emergency.type = "triangle";
+  sweep.frequency.value = 0.95;
+  depth.gain.value = 238;
+  siren.gain.value = 0;
+  sweep.connect(depth).connect(emergency.frequency);
+  emergency.connect(siren).connect(mix);
+  sweep.start();
+  emergency.start();
   return {
+    thump(strength: number, metal = false) {
+      const t = ctx.currentTime,
+        duration = metal ? 0.36 : 0.14;
+      const tone = ctx.createOscillator(),
+        burst = ctx.createBufferSource(),
+        eq = ctx.createBiquadFilter(),
+        gain = ctx.createGain();
+      tone.frequency.setValueAtTime(metal ? 130 : 175, t);
+      tone.frequency.exponentialRampToValueAtTime(42, t + duration);
+      burst.buffer = noise;
+      eq.frequency.value = metal ? 2300 : 820;
+      burst.connect(eq).connect(gain);
+      tone.connect(gain);
+      gain.connect(mix);
+      gain.gain.setValueAtTime(0.42 * strength, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+      tone.start();
+      burst.start(t, 0.3);
+      tone.stop(t + duration);
+      burst.stop(t + duration);
+    },
     horn() {
       const now = ctx.currentTime;
       for (const frequency of [349, 440]) {
@@ -54,8 +88,10 @@ export function sound() {
       nearby: number,
       afloat = false,
       impact = 0,
+      proximity = 0,
     ) {
       const now = ctx.currentTime;
+      siren.gain.setTargetAtTime(0.17 * proximity ** 2, now, 0.13);
       spray.frequency.setTargetAtTime(
         380 + speed * 125 + 100 * Math.sin(now * 3),
         now,

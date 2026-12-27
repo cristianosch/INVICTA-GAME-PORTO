@@ -1,0 +1,19 @@
+{
+  "name": "INVICTA — Porto Open World",
+  "short_name": "INVICTA",
+  "id": "/",
+  "description": "Explora o Porto a pé, ao volante e pelo Douro.",
+  "categories": ["games"],
+  "lang": "pt-PT",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#102634",
+  "theme_color": "#102634",
+  "icons": [
+    { "src": "/invicta-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/invicta-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/invicta-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -338,12 +338,16 @@ export function createHome(
           : a
             ? (a === "Mota" || a === "Coupé" ? "F · Sair com " : "E · ") + a
             : "WASD · Andar";
-      const text =
-        "<b>Casa 17 · " +
-        room() +
-        "</b><br>" +
-        hint +
-        " &nbsp; / &nbsp; G · Sair de casa";
+      const text = document.body.classList.contains("mobile")
+        ? "<b>Casa 17 · " +
+          room() +
+          "</b><br>" +
+          (time ? message : a || "Usa o joystick para andar")
+        : "<b>Casa 17 · " +
+          room() +
+          "</b><br>" +
+          hint +
+          " &nbsp; / &nbsp; G · Sair de casa";
       if (lastHint !== text) {
         panel.innerHTML = text;
         lastHint = text;

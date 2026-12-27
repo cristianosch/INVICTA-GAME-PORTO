@@ -12,11 +12,34 @@ const colours = [
   "#303239",
 ];
 const names = ["Petróleo", "Cereja", "Azul Douro", "Mel", "Marfim", "Grafite"];
-const keys = ["casaco", "laranja", "azul"];
+const keys = [
+  "casaco",
+  "laranja",
+  "azul",
+  "mota",
+  "tuk",
+  "meu-coupe",
+  "minha-mota",
+];
+export const cafeMode = keys.length;
+export const cafeDoor: Point = [48, 532.6];
+const drinks = ["Cimbalino", "Galão", "Sumo de laranja"];
 // A fachada acompanha o lado norte do edifício da marginal de Gaia.
 export const entrance: Point = [-110, 860];
 
 function shopfront(scene: T.Scene, height: Ground) {
+  const cafe = new T.Group();
+  scene.add(cafe);
+  cafe.position.set(cafeDoor[0], height(...cafeDoor), cafeDoor[1]);
+  cafe.rotation.y = 0.2;
+  block(cafe, 0, 1.6, -0.3, 5, 3.6, 0.5, "#a66a44");
+  block(cafe, 0, 1.32, 0, 4.6, 2.7, 0.08, "#163642");
+  for (const x of [-2, -0.8, 0.8, 2])
+    block(cafe, x, 1.32, 0.08, 0.08, 2.7, 0.1, "#e8c68a");
+  block(cafe, 0.6, 1, 0.15, 0.06, 0.5, 0.1, "#dfa054");
+  const board = label("CAFÉ DA RIBEIRA", 4.8);
+  board.position.set(0, 3, 0.1);
+  cafe.add(board);
   const front = new T.Group();
   front.position.set(-109.76, height(...entrance), 861.5);
   front.rotation.y = Math.PI + 0.314;
@@ -35,7 +58,7 @@ function shopfront(scene: T.Scene, height: Ground) {
     }
   }
 }
-function room(garage: boolean) {
+function room(garage: boolean, cafe = false) {
   const scene = new T.Scene();
   scene.background = new T.Color("#172830");
   scene.add(new T.HemisphereLight(0xfff0dc, 0xc0ad9d, 1.8));
@@ -49,7 +72,10 @@ function room(garage: boolean) {
   for (let i = -5; i <= 5; i++)
     block(scene, i, 0, 0, 0.016, 0.01, 12, "#393534");
   block(scene, 0, 2.5, -4, 11, 5, 0.2, cream);
-  const sign = label(garage ? "OFICINA  •  05" : "FIO  DO  DOURO", 6);
+  const sign = label(
+    cafe ? "CAFÉ DA RIBEIRA" : garage ? "OFICINA  •  05" : "FIO  DO  DOURO",
+    6,
+  );
   sign.position.set(0, 3.1, -3.85);
   scene.add(sign);
   for (const s of [-1, 1]) {
@@ -59,6 +85,27 @@ function room(garage: boolean) {
     block(scene, s * 4.5, 1.2, 0, 0.65, 2.4, 6, ink);
     for (const y of [0.3, 1.1, 1.95])
       block(scene, s * 4.15, y, 0, 0.62, 0.06, 6, oak);
+    if (cafe) {
+      block(scene, s * 2, 1.65, -3.38, 1.45, 0.8, 0.67, "#929899");
+      block(scene, s * 2, 1.55, -3, 1.2, 0.47, 0.12, ink);
+      for (const x of [-0.35, 0, 0.35]) {
+        block(scene, s * 2 + x, 1.39, -2.93, 0.19, 0.2, 0.2, cream);
+        block(scene, s * 2 + x, 1.92, -3, 0.12, 0.08, 0.12, "#dc963e");
+      }
+      for (const y of [0.34, 1.14, 1.99])
+        for (let i = 0; i < 10; i++)
+          block(
+            scene,
+            s * 4.1,
+            y + 0.14,
+            i * 0.55 - 2.5,
+            0.21,
+            0.28,
+            0.21,
+            i % 2 ? cream : "#c67e53",
+          );
+      continue;
+    }
     if (garage) {
       for (let j = 0; j < 4; j++) {
         block(
@@ -128,6 +175,15 @@ function room(garage: boolean) {
     if (garage) block(scene, s * 1.35, 0.01, 0.3, 0.085, 0.02, 6, "#eda935");
     else block(scene, s * 2.1, 0.01, 0, 0.11, 0.02, 5, cream);
   }
+  if (cafe) {
+    const cup = new T.Mesh(
+      new T.CylinderGeometry(0.13, 0.095, 0.28, 20),
+      new T.MeshStandardMaterial(),
+    );
+    cup.name = "pedido";
+    cup.visible = false;
+    scene.add(cup);
+  }
   return scene;
 }
 
@@ -139,7 +195,7 @@ export function interiors(
 ) {
   shopfront(scene, height);
   const models = [player, ...cars];
-  const rooms = [room(false), room(true)];
+  const rooms = [room(false), room(true), room(false, true)];
   const camera = new T.PerspectiveCamera(54, 1, 0.05, 30);
   const panel = document.createElement("div");
   panel.id = "interior";
@@ -187,18 +243,33 @@ export function interiors(
       attr.needsUpdate = true;
     });
   }
+  const isCafe = () => mode === cafeMode;
+  const garage = () => mode > 0 && !isCafe();
+  const currentRoom = () => rooms[isCafe() ? 2 : Number(garage())];
   function show() {
+    const touch = document.body.classList.contains("mobile");
+    if (isCafe()) {
+      panel.innerHTML =
+        "<b>Café da Ribeira</b><br>← " +
+        drinks[choice] +
+        (touch
+          ? " → · OK para pedir ao balcão"
+          : " → · WASD andar · Enter pedir ao balcão · G sair");
+      return;
+    }
     panel.innerHTML =
       "<b>" +
       (mode ? "Oficina 05 · Pintura" : "Fio do Douro · Casacos") +
       "</b><br>← " +
       names[choice] +
-      " → · Enter aplicar · G sair" +
-      (mode ? "" : " · WASD andar");
+      (touch
+        ? " → · OK para aplicar"
+        : " → · Enter aplicar · G sair" + (mode ? "" : " · WASD andar"));
   }
   function close() {
     if (mode < 0) return;
     if (preview) preview.removeFromParent();
+    if (isCafe()) rooms[2].getObjectByName("pedido")!.visible = false;
     mode = -1;
     panel.hidden = true;
   }
@@ -216,19 +287,23 @@ export function interiors(
     },
     enter(index: number) {
       mode = index;
-      choice = Math.max(0, saved[index]);
-      const space = rooms[Number(!!index)];
-      preview = models[index].clone();
+      choice = isCafe() ? 0 : Math.max(0, saved[index]);
+      const space = currentRoom();
+      preview = models[isCafe() ? 0 : index].clone();
+      preview.visible = true;
       // A pré-visualização usa materiais independentes. Só Enter altera o mundo.
       preview.traverse((obj) => {
+        if (obj.name === "driver") obj.visible = false;
         if (obj.name.startsWith("door")) obj.rotation.y = 0;
         if (!(obj instanceof T.Mesh)) return;
         if (obj.name === "coat") obj.material = obj.material.clone();
         if (obj.geometry.hasAttribute("paint"))
           obj.geometry = obj.geometry.clone();
       });
-      preview.position.set(0, index ? 0.65 : 0, 0);
-      preview.rotation.set(0, index ? 2.45 : Math.PI, 0);
+      preview.position.set(0, 0, 0);
+      if (garage())
+        preview.position.y = -new T.Box3().setFromObject(preview, true).min.y;
+      preview.rotation.set(0, garage() ? 2.45 : Math.PI, 0);
       space.add(preview);
       panel.hidden = false;
       update();
@@ -240,12 +315,28 @@ export function interiors(
         return;
       }
       if (code === "ArrowLeft" || code === "ArrowRight") {
-        choice =
-          (choice + (code === "ArrowLeft" ? -1 : 1) + colours.length) %
-          colours.length;
+        const count = isCafe() ? drinks.length : colours.length;
+        choice = (choice + (code === "ArrowLeft" ? -1 : 1) + count) % count;
         update();
       }
       if (code === "Enter") {
+        if (isCafe()) {
+          show();
+          if (preview!.position.z > -1.15) {
+            panel.innerHTML += "<br>Aproxime-se do balcão";
+            return;
+          }
+          const cup = rooms[2].getObjectByName("pedido") as T.Mesh<
+            T.BoxGeometry,
+            T.MeshStandardMaterial
+          >;
+          cup.position.set(preview!.position.x, 1.39, -2.97);
+          cup.material.color.set(["#623921", "#c39d78", "#ffa021"][choice]);
+          cup.visible = true;
+          panel.innerHTML +=
+            "<br>" + drinks[choice] + " servido · Por conta da casa";
+          return;
+        }
         apply(mode, choice);
         saved[mode] = choice;
         localStorage.setItem("invicta." + keys[mode], String(choice));
@@ -255,7 +346,7 @@ export function interiors(
     },
     draw(renderer: T.WebGLRenderer, dt: number, pressed: Set<string>) {
       const obj = preview!;
-      if (mode) obj.rotation.y += dt * 0.4;
+      if (garage()) obj.rotation.y += dt * 0.4;
       else {
         const dx = Number(pressed.has("KeyD")) - Number(pressed.has("KeyA"));
         const dz = Number(pressed.has("KeyS")) - Number(pressed.has("KeyW"));
@@ -277,15 +368,15 @@ export function interiors(
       camera.updateProjectionMatrix();
       camera.position.set(
         obj.position.x * 0.84,
-        mode ? 3 : 2.3,
-        obj.position.z + (mode ? 6.7 : 4.4),
+        garage() ? 3 : 2.3,
+        obj.position.z + (garage() ? 6.7 : 4.4),
       );
       camera.lookAt(obj.position.x, 1, obj.position.z);
-      renderer.render(rooms[Number(!!mode)], camera);
+      renderer.render(currentRoom(), camera);
     },
   };
   function update() {
-    apply(mode, choice, preview);
+    if (!isCafe()) apply(mode, choice, preview);
     show();
   }
   function disposePreview() {
